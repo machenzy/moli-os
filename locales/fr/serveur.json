@@ -214,5 +214,9 @@
   "serveur.famille.pas_assez": "Pas assez d’étoiles pour cette récompense",
   "serveur.famille.photo": "Une photo JPEG, PNG ou WebP",
   "serveur.calendriers.pilote_absent": "La maison n'a pas ce calendrier.",
-  "serveur.calendriers.importe": "fichier remplacé ({evenements} événements)"
+  "serveur.calendriers.importe": "fichier remplacé ({evenements} événements)",
+  "serveur.accueil.sans_fichier": "Cette maison n'a pas de fichier home.json.",
+  "serveur.accueil.illisible": "home.json ne se lit pas : corrigez-le d'abord.",
+  "serveur.accueil.carte_inconnue": "Cette carte n'existe pas sur l'Accueil.",
+  "serveur.accueil.non_ecrit": "home.json n'a pas pu être enregistré."
 }
