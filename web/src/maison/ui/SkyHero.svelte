@@ -173,6 +173,17 @@
     text-shadow: 0 1px 6px rgb(0 0 0 / 55%);
   }
 
+  /* The « mesuré » badges over the map: white words on a deeper green. */
+  .live :global(.src) {
+    color: #fff;
+    text-shadow: none;
+    background: color-mix(in srgb, var(--good) 70%, transparent);
+  }
+
+  .live :global(.src.forecast) {
+    background: rgb(255 255 255 / 22%);
+  }
+
   .label {
     font-weight: 650;
     line-height: 1.2;
