@@ -13,13 +13,23 @@
   import Icon from './Icon.svelte';
   import WeatherMap from './WeatherMap.svelte';
   import SkyDetail from './SkyDetail.svelte';
-  import { readOutside } from '../lib/outside.js';
+  import SourceBadge from './SourceBadge.svelte';
+  import { readOutside, OUTSIDE } from '../lib/outside.js';
 
   const out = $derived(home.config?.outdoor ?? {});
   const w = $derived(out.weather);
   // Measured when a station speaks (#246); the sky, the day's max/min and
   // the sun stay the forecast's.
   const temperature = $derived(readOutside(value, 'temperature', w));
+  // The day's max/min: the forecast's, never below (above) what a station
+  // already measured today, so « 13° » never sits over « ↑ 10° ».
+  const high = $derived(extreme(value(w, 'today_max'), value(OUTSIDE, 'measured_max'), Math.max));
+  const low = $derived(extreme(value(w, 'today_min'), value(OUTSIDE, 'measured_min'), Math.min));
+  function extreme(forecast, measured, pickOne) {
+    if (typeof measured !== 'number') return forecast;
+    if (typeof forecast !== 'number') return measured;
+    return pickOne(forecast, measured);
+  }
   const day = $derived(value(w, 'daylight') !== false);
   const now = $derived(weatherOf(value(w, 'weather_code'), day));
   const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '—');
@@ -59,11 +69,11 @@
     {/if}
     <span class="now">
       <Icon path={now.icon} size={30} />
-      <strong class="num">{num(temperature, 0)}°</strong>
+      <strong class="num">{num(temperature, 0)}°<SourceBadge key="temperature" interactive={false} /></strong>
       <span class="words">
         <span class="label">{now.label}</span>
         <span class="small num"
-          >↑ {num(value(w, 'today_max'), 0)}° ↓ {num(value(w, 'today_min'), 0)}° ·
+          >↑ {num(high, 0)}° ↓ {num(low, 0)}° ·
           <Icon name={day ? 'sunset' : 'sunrise'} size={13} />
           {day ? hhmm(value(w, 'sunset')) : hhmm(value(w, 'sunrise'))}</span
         >

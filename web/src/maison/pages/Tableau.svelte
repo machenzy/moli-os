@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { home, hub, value, isOn, readPref } from '../lib/home.svelte.js';
+  import { readOutside } from '../lib/outside.js';
   import { energy, useEnergy, euros, kwh, power, watts, liveLook } from '../lib/energy-live.svelte.js';
   import { todayByHour } from '../lib/energy-advice.js';
   import { weatherOf } from '../lib/icons.js';
@@ -144,7 +145,7 @@
 
   const w = $derived(cfg.outdoor?.weather);
   const sky = $derived(weatherOf(value(w, 'weather_code'), value(w, 'daylight') !== false));
-  const outside = $derived(value(w, 'temperature'));
+  const outside = $derived(readOutside(value, 'temperature', w));
   const room = $derived((cfg.favorites?.climate ?? []).find((c) => c.sensor));
   const inside = $derived(point(room?.sensor));
   const target = $derived(point(room?.setpoint));
