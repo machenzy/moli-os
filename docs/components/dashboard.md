@@ -156,11 +156,15 @@ telles que les appareils les nomment).
   La garde s'applique comme partout (pièce protégée, heures calmes).
 - `home` (facultatif) : les cartes de l'Accueil, **dans l'ordre** :
   `"home": ["doorbell", "energy", "routines", "outdoor"]`. Noms : `warmth` (« Plus chaud, moins
-  chaud », si `favorites.warmth`), `lights` (Lumières, avec
-  Ambiance), `energy` (électricité), `charts` (graphiques de `charts`), `routines`, `climate`
+  chaud », si `favorites.warmth`), `weather` (le bloc météo), `lights` (Lumières), `scenes`
+  (scènes), `mood` (Ambiance), `energy` (électricité), `charts` (graphiques de `charts`), `routines`, `climate`
   (clims), `robot`, `doorbell` (« Devant la porte »), `remote` (Télécommande), `outdoor` (Dehors), et
   `custom:<id>` pour une carte de la maison (`cards`, ci-dessous).
-  Sans `home`, l'Accueil reste tel quel. Avec, seules les cartes listées s'affichent (une carte qui
+  Sans `home`, l'Accueil reste tel quel. Avec, seules les cartes listées s'affichent, exactement
+  dans cet ordre (`weather`, `scenes` et `mood` comprises : elles ne s'ajoutent plus d'elles-mêmes).
+  Le bouton « Personnaliser » de l'Accueil réécrit cette liste (`PUT /api/home/cards`) : l'ordre et
+  les cartes valent pour tous les écrans ; seuls les gros boutons de lumières restent propres à
+  chaque écran (une carte qui
   n'a rien à montrer reste cachée, comme avant). `energy`, `charts` et `routines` gardent leur
   colonne commune, placée là où la première est listée. Les alertes, l'alarme, les raccourcis et
   les modes de la maison restent toujours en haut, hors de la liste : on ne peut pas les cacher par

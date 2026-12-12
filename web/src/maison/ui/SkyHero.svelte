@@ -30,6 +30,9 @@
     if (typeof forecast !== 'number') return measured;
     return pickOne(forecast, measured);
   }
+  // Measured where a station gives them, else forecast.
+  const humidity = $derived(readOutside(value, 'humidity', w));
+  const rain = $derived(readOutside(value, 'rain_today', w, 'today_rain'));
   const day = $derived(value(w, 'daylight') !== false);
   const now = $derived(weatherOf(value(w, 'weather_code'), day));
   const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '—');
@@ -77,6 +80,12 @@
           <Icon name={day ? 'sunset' : 'sunrise'} size={13} />
           {day ? hhmm(value(w, 'sunset')) : hhmm(value(w, 'sunrise'))}</span
         >
+        {#if humidity != null || rain != null}
+          <span class="small num">
+            {#if humidity != null}<Icon name="humidity" size={13} /><span class="sr">{t('maison.dehors.humidite')}</span>{num(humidity, 0)} %<SourceBadge key="humidity" interactive={false} />{/if}
+            {#if rain != null}<Icon name="water" size={13} /><span class="sr">{t('maison.dehors.pluie_jour')}</span>{num(rain, 1)} mm{/if}
+          </span>
+        {/if}
       </span>
     </span>
     {#if line}<span class="outlook">{line}</span>{/if}
@@ -177,6 +186,14 @@
     font-weight: 550;
     opacity: 0.92;
     white-space: nowrap;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
 
   .outlook {

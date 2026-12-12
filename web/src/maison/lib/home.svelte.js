@@ -82,6 +82,21 @@ export async function placeCard(name, on) {
   }
 }
 
+/** The Accueil's whole list, in its order, for every screen of the house
+ *  (the page's editor): home.json `home` rewritten by the server. */
+export async function placeOrder(names) {
+  try {
+    const res = await fetch('/api/home/cards', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ home: names }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? res.statusText);
+    await reloadLayout();
+    return true;
+  } catch (err) {
+    note(err.message, 'warn');
+    return false;
+  }
+}
+
 export function note(text, tone = 'info') {
   // The same words already on screen: once is enough (fifteen volume presses
   // that all fail must not stack fifteen banners).

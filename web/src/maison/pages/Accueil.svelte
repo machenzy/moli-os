@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import AppVersion from '../ui/AppVersion.svelte';
-  import { home, hub, value, device, hidden, isOn, clock, num, relative, lastSeen, roomList, lampsOf, nameOf, doorOpen, leak, lowBattery, deviceKind, alarmDevices, act, pending, roomOf, protectedRoom } from '../lib/home.svelte.js';
+  import { home, hub, value, device, hidden, isOn, clock, greeting, longDate, num, relative, lastSeen, roomList, lampsOf, nameOf, doorOpen, leak, lowBattery, deviceKind, alarmDevices, act, pending, roomOf, protectedRoom } from '../lib/home.svelte.js';
   import { isPrinter, phase } from '../lib/printers.js';
   import { heatsOnly } from '../lib/radiator.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
@@ -19,7 +19,7 @@
   import ScenePicker from '../ui/ScenePicker.svelte';
   import Routines from '../ui/Routines.svelte';
   import SkyHero from '../ui/SkyHero.svelte';
-  import { accueil, ordered, move, setHidden, toggleLight, reset, customised, houseBlocks } from '../lib/accueil.svelte.js';
+  import { accueil, ordered, move, setHidden, toggleLight, reset, customised, houseBlocks, allBlocks } from '../lib/accueil.svelte.js';
   import { readOutside } from '../lib/outside.js';
   import { pageShown as pageOn } from '../lib/bricks.js';
   import FirstSteps from '../ui/FirstSteps.svelte';
@@ -212,36 +212,37 @@
   // from the top); below, one flow where small blocks sit side by side.
   // The house's order: home.json `home` when it has one (lib/home-cards.js),
   // else every block.
-  const available = $derived(
-    houseBlocks(cfg.home, cards.map((c) => c.id)).filter((id) =>
-      id === 'warmth'
-        ? !!cfg.favorites?.warmth
-        : id === 'weather'
-          ? !!out.weather
-          : id === 'mood'
-            ? !!mood
-            : id === 'energy'
-              ? pageOn('energie', home.present, home.config)
-              : id === 'charts'
-                ? (cfg.charts ?? []).length > 0
-                : id === 'climate'
-                  ? (cfg.favorites?.climate ?? []).length > 0
-                  : id === 'robot'
-                    ? robots.length > 0
-                    : id === 'doorbell'
-                      ? !!bell
-                      : id === 'remote'
-                        ? pageOn('salon', home.present, home.config)
-                        : id === 'outside'
-                          ? pageOn('dehors', home.present, home.config)
-                          : id.startsWith('custom:')
-                            ? !!customCard(id, cards)
-                            : true,
-    ),
-  );
+  const has = (id) =>
+    id === 'warmth'
+      ? !!cfg.favorites?.warmth
+      : id === 'weather'
+        ? !!out.weather
+        : id === 'mood'
+          ? !!mood
+          : id === 'energy'
+            ? pageOn('energie', home.present, home.config)
+            : id === 'charts'
+              ? (cfg.charts ?? []).length > 0
+              : id === 'climate'
+                ? (cfg.favorites?.climate ?? []).length > 0
+                : id === 'robot'
+                  ? robots.length > 0
+                  : id === 'doorbell'
+                    ? !!bell
+                    : id === 'remote'
+                      ? pageOn('salon', home.present, home.config)
+                      : id === 'outside'
+                        ? pageOn('dehors', home.present, home.config)
+                        : id.startsWith('custom:')
+                          ? !!customCard(id, cards)
+                          : true;
+  // The house's list (home.json `home`, the same on every screen), and the
+  // blocks of it that have something to show.
+  const listed = $derived(houseBlocks(cfg.home, cards.map((c) => c.id)));
+  const available = $derived(listed.filter(has));
   let editing = $state(false);
   const blocks = $derived(ordered(available));
-  const away = $derived(ordered(available, { all: true }).filter((b) => accueil.hidden.includes(b.id)));
+  const away = $derived(ordered(allBlocks(cards.map((c) => c.id)).filter((id) => has(id) && !listed.includes(id))));
   let wide = $state(false);
   onMount(() => {
     const mq = window.matchMedia('(min-width: 1181px)');
@@ -343,6 +344,12 @@
 </script>
 
 <div class="accueil">
+  <header class="hello">
+    <p class="date">{longDate(home.now)}</p>
+    <h1>{greeting(home.now)}</h1>
+    <p class="time num">{clock(home.now)}</p>
+  </header>
+
   {#if shortcuts.length}
     <div class="shortcuts" role="group" aria-label={t('maison.accueil.raccourcis')}>
       {#each shortcuts as s (s.point)}
@@ -400,9 +407,9 @@
             {#if editing}
               <div class="edit-bar">
                 <span class="edit-name">{blockName(b.id)}</span>
-                <button onclick={() => move(b.id, -1, available)} disabled={blocks[0]?.id === b.id} aria-label={t('maison.accueil.perso.monter')}><Icon name="chevron-up" size={18} /></button>
-                <button onclick={() => move(b.id, 1, available)} disabled={blocks.at(-1)?.id === b.id} aria-label={t('maison.accueil.perso.descendre')}><Icon name="chevron-down" size={18} /></button>
-                <button onclick={() => setHidden(b.id, true)} aria-label={t('maison.accueil.perso.masquer')}><Icon name="eye-off" size={18} /></button>
+                <button onclick={() => move(b.id, -1, listed, available)} disabled={blocks[0]?.id === b.id} aria-label={t('maison.accueil.perso.monter')}><Icon name="chevron-up" size={18} /></button>
+                <button onclick={() => move(b.id, 1, listed, available)} disabled={blocks.at(-1)?.id === b.id} aria-label={t('maison.accueil.perso.descendre')}><Icon name="chevron-down" size={18} /></button>
+                <button onclick={() => setHidden(b.id, true, listed)} aria-label={t('maison.accueil.perso.masquer')}><Icon name="eye-off" size={18} /></button>
               </div>
             {/if}
             {@render block(b.id)}
@@ -414,11 +421,12 @@
 
   {#if editing}
     <section class="card perso">
+      <p class="pick-hint">{t('maison.accueil.perso.partout')}</p>
       {#if away.length}
         <p class="perso-title">{t('maison.accueil.perso.masques')}</p>
         <div class="away">
           {#each away as b (b.id)}
-            <button onclick={() => setHidden(b.id, false)}><Icon name="plus" size={16} />{blockName(b.id)}</button>
+            <button onclick={() => setHidden(b.id, false, listed)}><Icon name="plus" size={16} />{blockName(b.id)}</button>
           {/each}
         </div>
       {/if}
@@ -567,6 +575,35 @@
   .accueil {
     display: grid;
     gap: 22px;
+  }
+
+  /* The greeting at the top, as before the wall-screen pages came. */
+  .hello {
+    padding: 6px 0 0 4px;
+  }
+
+  .hello .date {
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+
+  .hello h1 {
+    font-size: 40px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .hello .time {
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 760px) {
+    .hello h1 {
+      font-size: 30px;
+    }
   }
 
   .modes {
