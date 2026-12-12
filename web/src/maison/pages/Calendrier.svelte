@@ -345,7 +345,7 @@
       <div class="adds" role="group">
         <button class="round" onclick={() => (editor = { day: view === 'jour' ? anchor : today })} aria-label={t('famille.evenement.nouveau')} title={t('famille.evenement.nouveau')}><Icon name="plus" size={26} /></button>
         <button class="round" onclick={() => (editor = { day: today, photo: true })} aria-label={t('famille.evenement.photo')} title={t('famille.evenement.photo')}><Icon name="camera" size={24} /></button>
-        {#if house}<button class="round" onclick={() => (houseSheet = { day: view === 'jour' ? anchor : today })} aria-label={t('systeme.calendrier.ajouter', { nom: house.name })} title={t('systeme.calendrier.ajouter', { nom: house.name })}><Icon name="home" size={24} /></button>{/if}
+        {#if house}<button class="round" onclick={() => (houseSheet = { day: view === 'jour' ? anchor : today })} aria-label={t('systeme.calendrier.ajouter', { nom: house.name })} title={t('systeme.calendrier.ajouter', { nom: house.name })}><Icon name="calendar-house" size={26} /></button>{/if}
       </div>
       <div class="seg" role="group">
         {#each VIEWS as v (v)}
