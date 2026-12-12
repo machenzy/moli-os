@@ -1,17 +1,16 @@
-// The home page as each screen wants it: the order of its blocks, the ones
-// left out, and the lights that get a big button. Kept on this device (a
-// phone and the wall tablet do not want the same page); nothing chosen
-// means the house's own order.
-import { savePref } from './home.svelte.js';
+// The home page of the house: its blocks and their order are the house's
+// (home.json `home`, the same on every screen, changed from the page's
+// editor through PUT /api/home/cards). Only the lights that get a big button
+// stay this device's choice.
+import { savePref, placeOrder } from './home.svelte.js';
 import { homeList } from './home-cards.js';
 
 const KEY = 'moli.accueil';
 
 /** Every block of the home page, in the house's order. `wide` ones take the
- *  main column, `tiny` ones sit two abreast on a phone. A `first` one comes
- *  at the very top of a screen that never placed it. */
+ *  main column, `tiny` ones sit two abreast on a phone. */
 export const BLOCKS = [
-  { id: 'warmth', wide: true, first: true },
+  { id: 'warmth', wide: true },
   { id: 'weather' },
   { id: 'lights', wide: true },
   { id: 'scenes', wide: true },
@@ -26,73 +25,70 @@ export const BLOCKS = [
   { id: 'outside', tiny: true },
 ];
 
+/** A block's id from its name in `home` (the outside is `outdoor` there). */
+const fromName = (n) => (n === 'outdoor' ? 'outside' : n);
+/** A block's name in `home`. */
+const toName = (id) => (id === 'outside' ? 'outdoor' : id);
+
 /** A block's place and size: one of [`BLOCKS`], or one of the house's own
  *  cards (`custom:<id>`, in the side column). */
 const meta = (id) => BLOCKS.find((b) => b.id === id) ?? { id };
 
-/** The house's blocks, in its order. Without home.json `home`: every block,
- *  the house's own cards first. With it: the ones it lists, in its order
- *  (its `lights` is the lights, the scenes and the ambiance; `outdoor` is
- *  the outside); the weather keeps its place, second. */
+/** Every block the house could show: its own cards first, then the others. */
+export function allBlocks(cardIds = []) {
+  return [...cardIds.map((id) => `custom:${id}`), ...BLOCKS.map((b) => b.id)];
+}
+
+/** The house's blocks, in its order: exactly the ones home.json `home`
+ *  lists, else every block. */
 export function houseBlocks(home, cardIds = []) {
   const listed = homeList(home, cardIds);
-  if (!listed) return [...cardIds.map((id) => `custom:${id}`), ...BLOCKS.map((b) => b.id)];
-  const ids = listed.flatMap((n) => (n === 'lights' ? ['lights', 'scenes', 'mood'] : n === 'outdoor' ? ['outside'] : [n]));
-  ids.splice(Math.min(1, ids.length), 0, 'weather');
-  return ids;
+  return listed ? listed.map(fromName) : allBlocks(cardIds);
 }
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (saved && typeof saved === 'object') {
-      return {
-        order: Array.isArray(saved.order) ? saved.order.filter((x) => typeof x === 'string') : [],
-        hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((x) => typeof x === 'string') : [],
-        lights: Array.isArray(saved.lights) ? saved.lights.filter((x) => typeof x === 'string') : null,
-      };
+    if (saved && typeof saved === 'object' && Array.isArray(saved.lights)) {
+      return { lights: saved.lights.filter((x) => typeof x === 'string') };
     }
   } catch {
-    /* unreadable: the house's order */
+    /* unreadable: the house's lights */
   }
-  return { order: [], hidden: [], lights: null };
+  return { lights: null };
 }
 
 export const accueil = $state(load());
 
 function save() {
-  savePref(KEY, JSON.stringify({ order: accueil.order, hidden: accueil.hidden, lights: accueil.lights }));
+  savePref(KEY, JSON.stringify({ lights: accueil.lights }));
 }
 
-/** The blocks in this screen's order (the ones it never placed come last,
- *  in the house's order), with the hidden ones or without. */
-export function ordered(available, { all = false } = {}) {
-  const known = available.map(meta);
-  const rank = (b) => {
-    const i = accueil.order.indexOf(b.id);
-    if (i < 0 && b.first) return -1;
-    return i < 0 ? accueil.order.length + available.indexOf(b.id) : i;
-  };
-  return [...known].sort((a, b) => rank(a) - rank(b)).filter((b) => all || !accueil.hidden.includes(b.id));
+/** The blocks shown, with their place and size. */
+export function ordered(shown) {
+  return shown.map(meta);
 }
 
-/** Moves a block one place up (-1) or down (+1) among the shown ones. */
-export function move(id, delta, available) {
-  const ids = ordered(available, { all: true }).map((b) => b.id);
-  const shown = ids.filter((x) => !accueil.hidden.includes(x));
+/** Moves a block one place up (-1) or down (+1) among the shown ones: the
+ *  house's list, saved for every screen. `listed`: the house's blocks (some
+ *  may have nothing to show now and stay where they are); `shown`: the ones
+ *  on the page. */
+export function move(id, delta, listed, shown) {
   const at = shown.indexOf(id);
-  const to = at + delta;
-  if (at < 0 || to < 0 || to >= shown.length) return;
+  const other = shown[at + delta];
+  if (at < 0 || !other) return;
+  const ids = [...listed];
   const i = ids.indexOf(id);
-  const j = ids.indexOf(shown[to]);
+  const j = ids.indexOf(other);
   [ids[i], ids[j]] = [ids[j], ids[i]];
-  accueil.order = ids;
-  save();
+  return placeOrder(ids.map(toName));
 }
 
-export function setHidden(id, hide) {
-  accueil.hidden = hide ? [...new Set([...accueil.hidden, id])] : accueil.hidden.filter((x) => x !== id);
-  save();
+/** Takes a block off the house's page, or puts it back at the end. */
+export function setHidden(id, hide, listed) {
+  const ids = listed.filter((x) => x !== id);
+  if (!hide) ids.push(id);
+  return placeOrder(ids.map(toName));
 }
 
 /** Adds or removes a light's big button (`current`: the ids shown now). */
@@ -101,12 +97,10 @@ export function toggleLight(id, current) {
   save();
 }
 
-/** Back to the house's page. */
+/** Back to the house's lights on this screen. */
 export function reset() {
-  accueil.order = [];
-  accueil.hidden = [];
   accueil.lights = null;
   save();
 }
 
-export const customised = () => accueil.order.length > 0 || accueil.hidden.length > 0 || accueil.lights !== null;
+export const customised = () => accueil.lights !== null;
