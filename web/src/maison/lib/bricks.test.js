@@ -11,6 +11,8 @@ test('give each page to one brick at most, and never the house itself', () => {
   assert.equal(brickOf('parc'), 'serveurs');
   assert.equal(brickOf('famille'), 'famille');
   assert.equal(brickOf('calendrier'), 'calendrier');
+  assert.equal(brickOf('tableau'), 'tableau');
+  assert.equal(brickOf('cellier'), 'cellier');
 });
 
 test('read the switched-off list, ignoring what is not a word', () => {
