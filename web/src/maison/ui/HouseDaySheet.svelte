@@ -91,7 +91,7 @@
 {/if}
 <div class:hidden={!!home.held} class="sheet" role="dialog" aria-modal="true" aria-labelledby="house-day">
   <input bind:this={picker} type="file" accept=".ics,text/calendar" hidden onchange={replace} />
-  <h2 id="house-day"><Icon name="home" size={24} />{t('calendrier.maison.titre', { nom: house.name })}</h2>
+  <h2 id="house-day"><Icon name="calendar-house" size={26} />{t('calendrier.maison.titre', { nom: house.name })}</h2>
   <p class="hint">{t('systeme.calendrier.maison_role', { nom: house.name })}</p>
 
   <input class="inline title" bind:value={draft.name} maxlength="80" placeholder={t('systeme.calendrier.nom_evenement')} aria-label={t('systeme.calendrier.nom_evenement')} />
