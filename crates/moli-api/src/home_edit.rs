@@ -27,7 +27,7 @@ pub(crate) async fn add(
     Extension(HomeFile(path)): Extension<HomeFile>,
     Path(name): Path<String>,
 ) -> Response {
-    change(&hub, &caller, path.as_deref(), &name, true).await
+    change(&hub, &caller, path.as_deref(), Edit::Add(&name)).await
 }
 
 /// `DELETE /api/home/cards/{name}`: the card leaves the Accueil (it stays
@@ -39,15 +39,39 @@ pub(crate) async fn remove(
     Extension(HomeFile(path)): Extension<HomeFile>,
     Path(name): Path<String>,
 ) -> Response {
-    change(&hub, &caller, path.as_deref(), &name, false).await
+    change(&hub, &caller, path.as_deref(), Edit::Remove(&name)).await
+}
+
+/// The body of `PUT /api/home/cards`.
+#[derive(serde::Deserialize)]
+pub(crate) struct Order {
+    home: Vec<String>,
+}
+
+/// `PUT /api/home/cards`: the Accueil's whole list, in its order (the
+/// editor of the Accueil: a card moved, hidden or shown again, for every
+/// screen of the house). Unknown names refuse the whole list.
+pub(crate) async fn put(
+    State(hub): State<Hub>,
+    caller: Caller,
+    Extension(HomeFile(path)): Extension<HomeFile>,
+    axum::Json(body): axum::Json<Order>,
+) -> Response {
+    change(&hub, &caller, path.as_deref(), Edit::All(&body.home)).await
+}
+
+/// What a person changes in the list.
+enum Edit<'a> {
+    Add(&'a str),
+    Remove(&'a str),
+    All(&'a [String]),
 }
 
 async fn change(
     hub: &Hub,
     caller: &Caller,
     path: Option<&std::path::Path>,
-    name: &str,
-    add: bool,
+    edit: Edit<'_>,
 ) -> Response {
     let Some(path) = path else {
         return refused(StatusCode::CONFLICT, "serveur.accueil.sans_fichier");
@@ -76,7 +100,11 @@ async fn change(
             || n.strip_prefix("custom:")
                 .is_some_and(|id| ids.contains(&id))
     };
-    if !known(name) {
+    let names: Vec<&str> = match &edit {
+        Edit::Add(n) | Edit::Remove(n) => vec![*n],
+        Edit::All(list) => list.iter().map(String::as_str).collect(),
+    };
+    if !names.iter().all(|n| known(n)) {
         return refused(
             StatusCode::UNPROCESSABLE_ENTITY,
             "serveur.accueil.carte_inconnue",
@@ -92,25 +120,7 @@ async fn change(
         seen
     });
     let before = listed.clone();
-    let after: Option<Vec<String>> = match (listed, add) {
-        // No list: the house's own cards are on the Accueil already, and so
-        // is every other card that has something to show.
-        (None, true) => None,
-        (None, false) => Some(
-            ids.iter()
-                .map(|id| format!("custom:{id}"))
-                .chain(HOME_CARDS.iter().map(|n| (*n).to_owned()))
-                .filter(|n| n != name)
-                .collect(),
-        ),
-        (Some(mut list), true) => {
-            if !list.iter().any(|n| n == name) {
-                list.push(name.to_owned());
-            }
-            Some(list)
-        }
-        (Some(list), false) => Some(list.into_iter().filter(|n| n != name).collect()),
-    };
+    let after = edited(listed, edit, &ids);
     if after == before {
         return Json(json!({ "home": after })).into_response();
     }
@@ -138,6 +148,38 @@ async fn change(
         Value::Text(words(&after).into()),
     );
     Json(json!({ "home": after })).into_response()
+}
+
+/// The Accueil's list after a person's change (`None`: still no list).
+fn edited(listed: Option<Vec<String>>, edit: Edit<'_>, ids: &[&str]) -> Option<Vec<String>> {
+    match (listed, edit) {
+        (_, Edit::All(list)) => {
+            let mut seen: Vec<String> = Vec::new();
+            for n in list {
+                if !seen.contains(n) {
+                    seen.push(n.clone());
+                }
+            }
+            Some(seen)
+        }
+        // No list: the house's own cards are on the Accueil already, and so
+        // is every other card that has something to show.
+        (None, Edit::Add(_)) => None,
+        (None, Edit::Remove(name)) => Some(
+            ids.iter()
+                .map(|id| format!("custom:{id}"))
+                .chain(HOME_CARDS.iter().map(|n| (*n).to_owned()))
+                .filter(|n| n != name)
+                .collect(),
+        ),
+        (Some(mut list), Edit::Add(name)) => {
+            if !list.iter().any(|n| n == name) {
+                list.push(name.to_owned());
+            }
+            Some(list)
+        }
+        (Some(list), Edit::Remove(name)) => Some(list.into_iter().filter(|n| n != name).collect()),
+    }
 }
 
 fn refused(status: StatusCode, key: &str) -> Response {

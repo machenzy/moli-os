@@ -147,6 +147,7 @@ GET    /api/bench                          foyer   oui
 GET    /api/home                           foyer   oui
 POST   /api/home/cards/{name}               humain  oui   # a card put on the Accueil (home.json home), journaled
 DELETE /api/home/cards/{name}               humain  oui   # a card taken off the Accueil (home.json home), journaled
+PUT    /api/home/cards                      humain  oui   # the Accueil's whole list in its order (home.json home), journaled
 GET    /api/system                         foyer   oui
 GET    /api/energy                         foyer   oui
 PUT    /api/energy/price                   foyer   oui   # a person (code) or an owner, checked after the body

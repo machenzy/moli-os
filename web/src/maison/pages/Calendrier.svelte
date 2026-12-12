@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { hub, home, value, num, readPref, savePref } from '../lib/home.svelte.js';
+  import { readOutside } from '../lib/outside.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
   import { weatherOf } from '../lib/icons.js';
   import { sky, watchSky, days as forecastDays } from '../lib/sky.svelte.js';
@@ -307,10 +308,10 @@
     <div class="now">
       <h1 class="date">{dateText}</h1>
       <b class="clock num">{clockText}</b>
-      {#if w && value(w, 'temperature') != null}
+      {#if w && readOutside(value, 'temperature', w) != null}
         <a class="weather" href="#/dehors" title={current.label}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={current.icon} /></svg>
-          <b class="num">{num(value(w, 'temperature'))}°</b>
+          <b class="num">{num(readOutside(value, 'temperature', w))}°</b>
         </a>
       {/if}
     </div>

@@ -4543,7 +4543,7 @@ async fn a_person_chooses_the_cards_of_the_accueil() {
     assert_eq!(status, 200, "{body}");
     assert_eq!(
         std::fs::read_to_string(&file).unwrap(),
-        "{\n  \"cards\": [{ \"id\": \"entrees\", \"title\": \"Entrées\", \"rows\": [] }],\n  \"outdoor\": \"z2m:x\",\n  \"home\": [\"custom:entrees\",\"warmth\",\"energy\",\"charts\",\"routines\",\"climate\",\"robot\",\"doorbell\",\"remote\",\"outdoor\"]\n}\n"
+        "{\n  \"cards\": [{ \"id\": \"entrees\", \"title\": \"Entrées\", \"rows\": [] }],\n  \"outdoor\": \"z2m:x\",\n  \"home\": [\"custom:entrees\",\"warmth\",\"weather\",\"scenes\",\"mood\",\"energy\",\"charts\",\"routines\",\"climate\",\"robot\",\"doorbell\",\"remote\",\"outdoor\"]\n}\n"
     );
     let (status, _) = request_with(
         &addr,
@@ -4565,6 +4565,32 @@ async fn a_person_chooses_the_cards_of_the_accueil() {
         "custom:entrees",
         "back, at the end"
     );
+    // The editor of the Accueil sends the whole list, in its order.
+    let (status, body) = request_with(
+        &addr,
+        "PUT",
+        "/api/home/cards",
+        Some(&serde_json::json!({"home": ["weather", "custom:entrees", "lights", "weather"]})),
+        &pin,
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    let home =
+        serde_json::from_str::<Json>(&std::fs::read_to_string(&file).unwrap()).unwrap()["home"]
+            .clone();
+    assert_eq!(
+        home,
+        serde_json::json!(["weather", "custom:entrees", "lights"])
+    );
+    let (status, _) = request_with(
+        &addr,
+        "PUT",
+        "/api/home/cards",
+        Some(&serde_json::json!({"home": ["weather", "nimporte"]})),
+        &pin,
+    )
+    .await;
+    assert_eq!(status, 422, "an unknown name refuses the whole list");
     for unknown in ["custom:garage", "nimporte"] {
         let (status, _) = request_with(
             &addr,

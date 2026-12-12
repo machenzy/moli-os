@@ -284,6 +284,7 @@ fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hu
             "/api/home/cards/{name}",
             human_only(post(home_edit::add).delete(home_edit::remove), humans),
         )
+        .route("/api/home/cards", human_only(put(home_edit::put), humans))
         .merge(weather::routes(options.weather.clone()))
         .merge(pantry::routes(options.pantry.clone(), humans))
         // The family's chores, routines, meals, countdowns and own events.
