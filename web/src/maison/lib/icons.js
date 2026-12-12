@@ -290,6 +290,9 @@ export const icons = {
   gate: mdiGate,
   home: mdiHomeOutline,
   'home-roof': mdiHomeRoof,
+  // An agenda with a small house and a plus: a day added to the house's
+  // own calendar (drawn by Nico, from Material's calendar_add_on).
+  'calendar-house': 'm 17,22 v -3 h -3 v -2 h 3 v -3 h 2 v 3 h 3 v 2 h -3 v 3 z M 5,20 Q 4.17,20 3.59,19.41 3.01,18.82 3,18 V 6 Q 3,5.18 3.59,4.59 4.18,4 5,4 H 6 V 2 h 2 v 2 h 6 V 2 h 2 v 2 h 1 Q 17.82,4 18.41,4.59 19,5.18 19,6 v 6.1 q -0.5,-0.08 -1,-0.08 -0.5,0 -1,0.08 V 10 H 5 v 8 h 7 q 0,0.5 0.08,1 0.08,0.5 0.28,1 z M 5,8 H 17 V 6 H 5 Z M 9.4943083,11.820423 l 1.6586327,1.492767 v 2.590782 H 10.4895 V 13.913615 H 8.4991315 v 1.990357 H 7.835688 V 13.31319 l 1.6586203,-1.492767 m 0,-0.892344 -3.3172541,2.985536 H 7.172232 v 2.65381 h 1.9903563 v -1.990357 h 0.663456 v 1.990357 h 1.9903527 v -2.65381 h 0.995178',
   info: mdiInformationOutline,
   keyboard: mdiKeyboardOutline,
   leaf: mdiLeaf,
