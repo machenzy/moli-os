@@ -13,6 +13,7 @@
   import WallCard from '../ui/WallCard.svelte';
   import PeopleCard from '../ui/PeopleCard.svelte';
   import ConnectorsCard from '../ui/ConnectorsCard.svelte';
+  import CalendarCard from '../ui/CalendarCard.svelte';
   import BricksCard from '../ui/BricksCard.svelte';
   import { hub, home, hidden, watches } from '../lib/home.svelte.js';
   import { airzonePresent } from '../lib/airzone.js';
@@ -199,8 +200,8 @@
   <!-- In the Moli app on an Android tablet only. -->
   <WallCard />
 
-  <!-- Shyrka: no « Calendrier » card here; the Calendrier page and the
-       family book (famille.json) say it all. -->
+  <!-- Only in a house with a calendar driver. -->
+  <CalendarCard />
 
   <a class="somfy-entry" href="#/ajouter"><Icon name="plus" size={24} /><span><strong>{t('ajout.titre')}</strong><br />{t('ajout.entree')}</span><Icon name="chevron-right" size={20} /></a>
 
