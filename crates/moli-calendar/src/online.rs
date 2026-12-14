@@ -318,7 +318,6 @@ mod tests {
             online: true,
             color: None,
             person: None,
-            managed: false,
         };
         let mut fetched = Fetched::default();
         let url = format!("http://127.0.0.1:{port}/secret-token/basic.ics");
@@ -365,7 +364,6 @@ mod tests {
             online: true,
             color: None,
             person: None,
-            managed: false,
         };
         let mut fetched = Fetched::default();
         fetched

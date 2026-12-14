@@ -16,8 +16,5 @@
   "calendrier.journee": "All day",
   "calendrier.jusqu_a": "until {h}",
   "calendrier.du_au": "from {du} to {au}",
-  "calendrier.de_a": "{de} to {a}",
-  "calendrier.en_vue": "{n} in view",
-  "calendrier.maison.titre": "“{nom}” calendar",
-  "calendrier.maison.fichier": "Or replace a calendar with an .ics file:"
+  "calendrier.de_a": "{de} to {a}"
 }

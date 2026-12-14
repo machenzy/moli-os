@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { hub, home, value, num, readPref, savePref, note } from '../lib/home.svelte.js';
+  import { hub, home, value, num, readPref, savePref } from '../lib/home.svelte.js';
   import { readOutside } from '../lib/outside.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
   import { weatherOf } from '../lib/icons.js';
@@ -12,8 +12,6 @@
   import { famille, loadFamille, loadHolidays, saveList } from '../lib/famille.svelte.js';
   import { asAgenda, countdowns, schedulesOn, holidayOn, piecesOf, laned, hourOf } from '../lib/famille.js';
   import EventEditor from '../ui/EventEditor.svelte';
-  import HouseDaySheet from '../ui/HouseDaySheet.svelte';
-  import { houseOf, houseEntry, replaceable } from '../lib/house-calendar.js';
 
   /** « Calendrier »: the family's days, read from across the room (the
    *  wall's page). It fills the screen, never scrolls. The week and the day
@@ -39,22 +37,6 @@
   let anchor = $state(dayOf(new Date()));
   let hidden = $state(readHiddenCalendars(readPref('maison-calendrier-masques', null)));
   let data = $state(null);
-  // `/api/calendars`: the house's own calendar (its events' `uid`), and the
-  // calendars a file may replace, for the house's days written from here.
-  let ahead = $state(null);
-  const house = $derived(houseOf(ahead));
-  const files = $derived(replaceable(ahead));
-  // A day of the house's calendar being added or changed: { entry?, day }.
-  let houseSheet = $state(null);
-  const openEntry = $derived(open ? houseEntry(ahead, open) : null);
-  function editHouse(entry) {
-    open = null;
-    houseSheet = { entry, day: entry.first };
-  }
-  async function houseDone(message) {
-    note(message, 'info');
-    await load();
-  }
   let error = $state('');
   let open = $state(null);
 
@@ -167,10 +149,9 @@
     const ask = ++asked;
     const { from, days } = asking;
     try {
-      const [res, more] = await Promise.all([fetch(`/api/agenda?from=${from}&days=${days}`), fetch('/api/calendars').catch(() => null)]);
+      const res = await fetch(`/api/agenda?from=${from}&days=${days}`);
       if (!res.ok) throw new Error(res.statusText);
       const next = await res.json();
-      if (more?.ok && ask === asked) ahead = await more.json().catch(() => ahead);
       // A slower answer to an older question is not drawn over a newer one.
       if (ask === asked) {
         data = next;
@@ -345,7 +326,6 @@
       <div class="adds" role="group">
         <button class="round" onclick={() => (editor = { day: view === 'jour' ? anchor : today })} aria-label={t('famille.evenement.nouveau')} title={t('famille.evenement.nouveau')}><Icon name="plus" size={26} /></button>
         <button class="round" onclick={() => (editor = { day: today, photo: true })} aria-label={t('famille.evenement.photo')} title={t('famille.evenement.photo')}><Icon name="camera" size={24} /></button>
-        {#if house}<button class="round" onclick={() => (houseSheet = { day: view === 'jour' ? anchor : today })} aria-label={t('systeme.calendrier.ajouter', { nom: house.name })} title={t('systeme.calendrier.ajouter', { nom: house.name })}><Icon name="calendar-house" size={26} /></button>{/if}
       </div>
       <div class="seg" role="group">
         {#each VIEWS as v (v)}
@@ -369,7 +349,7 @@
           <button class:off={isOff(c)} style:--c={c.color} onclick={() => toggle(c)} aria-pressed={!isOff(c)}>
             <span class="who" aria-hidden="true">{#if photo(c.name)}<img src={photo(c.name)} alt="" />{:else}{initial(c.name)}{/if}</span>
             <span class="pname">{c.name}</span>
-            <span class="pcount num">{t('calendrier.en_vue', { n: counts.get(c.key) ?? 0 })}</span>
+            <span class="pcount num">{counts.get(c.key) ?? 0}</span>
           </button>
         </li>
       {/each}
@@ -533,10 +513,6 @@
   <EventEditor event={editor.event ?? null} day={editor.day} photo={!!editor.photo} persons={editorPersons} onclose={() => (editor = null)} />
 {/if}
 
-{#if houseSheet && house}
-  <HouseDaySheet {house} {files} entry={houseSheet.entry ?? null} day={houseSheet.day} ondone={houseDone} onclose={() => (houseSheet = null)} />
-{/if}
-
 {#if away}
   <button class="scrim" aria-label={t('calendrier.fermer')} onclick={() => (away = null)}></button>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cal-away" style:--c={away.color}>
@@ -602,7 +578,6 @@
     {#if open.note}<p class="when"><Icon name="info" size={20} />{open.note}</p>{/if}
     <div class="sheetactions">
       {#if open.moli}<button class="close" onclick={() => editMine(open)}><Icon name="pencil" size={18} />{t('famille.modifier')}</button>{/if}
-      {#if openEntry}<button class="close" onclick={() => editHouse(openEntry)}><Icon name="pencil" size={18} />{t('famille.modifier')}</button>{/if}
       <button class="close" onclick={() => (open = null)}>{t('calendrier.fermer')}</button>
     </div>
   </div>

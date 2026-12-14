@@ -4,35 +4,22 @@
 // stay this device's choice.
 import { savePref, placeOrder } from './home.svelte.js';
 import { homeList } from './home-cards.js';
+import { accueilCards, accueilCard, blocksOf } from './accueil-cards.js';
 
 const KEY = 'moli.accueil';
 
-/** Every block of the home page, in the house's order. `wide` ones take the
- *  main column, `tiny` ones sit two abreast on a phone. */
-export const BLOCKS = [
-  { id: 'warmth', wide: true },
-  { id: 'weather' },
-  { id: 'lights', wide: true },
-  { id: 'scenes', wide: true },
-  { id: 'mood', wide: true },
-  { id: 'energy' },
-  { id: 'charts' },
-  { id: 'routines' },
-  { id: 'climate', wide: true },
-  { id: 'robot' },
-  { id: 'doorbell' },
-  { id: 'remote', tiny: true },
-  { id: 'outside', tiny: true },
-];
-
-/** A block's id from its name in `home` (the outside is `outdoor` there). */
-const fromName = (n) => (n === 'outdoor' ? 'outside' : n);
-/** A block's name in `home`. */
-const toName = (id) => (id === 'outside' ? 'outdoor' : id);
+/** Every block of the home page, in the house's order (the registry,
+ *  accueil-cards.js). `wide` ones take the main column, `tiny` ones sit two
+ *  abreast on a phone. A `first` one comes at the very top of a screen that
+ *  never placed it. */
+export const BLOCKS = accueilCards().map(({ id, wide, tiny, first }) => ({ id, ...(wide && { wide }), ...(tiny && { tiny }), ...(first && { first }) }));
 
 /** A block's place and size: one of [`BLOCKS`], or one of the house's own
  *  cards (`custom:<id>`, in the side column). */
 const meta = (id) => BLOCKS.find((b) => b.id === id) ?? { id };
+
+/** A block's name in `home` (the outside is `outdoor` there). */
+const toName = (id) => (id.startsWith('custom:') ? id : accueilCard(id)?.home ?? id);
 
 /** Every block the house could show: its own cards first, then the others. */
 export function allBlocks(cardIds = []) {
@@ -43,7 +30,8 @@ export function allBlocks(cardIds = []) {
  *  lists, else every block. */
 export function houseBlocks(home, cardIds = []) {
   const listed = homeList(home, cardIds);
-  return listed ? listed.map(fromName) : allBlocks(cardIds);
+  if (!listed) return allBlocks(cardIds);
+  return listed.flatMap((n) => (n.startsWith('custom:') ? [n] : blocksOf(n)));
 }
 
 function load() {

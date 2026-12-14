@@ -26,6 +26,7 @@
   import AlarmCard from '../ui/AlarmCard.svelte';
   import { listedApps, appName as tvAppName, nowPlaying, remotePlace } from '../lib/tv.js';
   import { customCard } from '../lib/home-cards.js';
+  import { accueilCard, cardShown } from '../lib/accueil-cards.js';
   import CustomCard from '../ui/CustomCard.svelte';
   import { calendarPresent, reminder, reminderText } from '../lib/calendars.js';
 
@@ -212,30 +213,10 @@
   // from the top); below, one flow where small blocks sit side by side.
   // The house's order: home.json `home` when it has one (lib/home-cards.js),
   // else every block.
-  const has = (id) =>
-    id === 'warmth'
-      ? !!cfg.favorites?.warmth
-      : id === 'weather'
-        ? !!out.weather
-        : id === 'mood'
-          ? !!mood
-          : id === 'energy'
-            ? pageOn('energie', home.present, home.config)
-            : id === 'charts'
-              ? (cfg.charts ?? []).length > 0
-              : id === 'climate'
-                ? (cfg.favorites?.climate ?? []).length > 0
-                : id === 'robot'
-                  ? robots.length > 0
-                  : id === 'doorbell'
-                    ? !!bell
-                    : id === 'remote'
-                      ? pageOn('salon', home.present, home.config)
-                      : id === 'outside'
-                        ? pageOn('dehors', home.present, home.config)
-                        : id.startsWith('custom:')
-                          ? !!customCard(id, cards)
-                          : true;
+  // What each card needs to be shown is declared in the registry
+  // (lib/accueil-cards.js); a house's own card, when it is in `cards`.
+  const shownWith = $derived({ cfg, out, mood, robots, bell, pageOn: (name) => pageOn(name, home.present, home.config) });
+  const has = (id) => (id.startsWith('custom:') ? !!customCard(id, cards) : cardShown(id, shownWith));
   // The house's list (home.json `home`, the same on every screen), and the
   // blocks of it that have something to show.
   const listed = $derived(houseBlocks(cfg.home, cards.map((c) => c.id)));
@@ -443,7 +424,10 @@
 </div>
 
 {#snippet block(id)}
-  {#if id === 'weather'}
+  {@const Drawn = accueilCard(id)?.component}
+  {#if Drawn}
+    <Drawn />
+  {:else if id === 'weather'}
     <SkyHero />
   {:else if id === 'lights'}
     <section class="card lights">

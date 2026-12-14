@@ -16,8 +16,5 @@
   "calendrier.journee": "Toute la journée",
   "calendrier.jusqu_a": "jusqu'à {h}",
   "calendrier.du_au": "du {du} au {au}",
-  "calendrier.de_a": "{de} à {a}",
-  "calendrier.en_vue": "{n} en vue",
-  "calendrier.maison.titre": "Calendrier « {nom} »",
-  "calendrier.maison.fichier": "Ou remplacer un calendrier par un fichier .ics :"
+  "calendrier.de_a": "{de} à {a}"
 }

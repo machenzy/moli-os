@@ -15,6 +15,14 @@ mur. **Rien ne sort de la maison** : un calendrier en ligne est seulement lu.
 - `quiet_day` : week-end, férié, ou un événement aujourd'hui dans un calendrier `quiet = true`.
   Tant qu'un calendrier `quiet` n'a jamais pu être lu, un jour ouvré est inconnu (`null`).
 
+**Les jours calmes de la famille** : le pilote lit aussi, sans jamais l'écrire, le carnet de la
+page Famille (`famille.json` du dossier `data`). Un événement coché « jour calme » (`quiet`)
+rend calme chacun de ses jours (`day` à `last`). Avec `school_holidays_quiet = true` (non par
+défaut), les vacances scolaires de la zone choisie dans Famille comptent aussi, lues dans la
+copie que la page garde à côté du carnet (`vacances-scolaires-<zone>.ics`, les jours propres
+aux enseignants écartés) ; tant que cette copie manque, le pilote le dit et un jour ouvré des
+vacances reste inconnu. Sans carnet, rien ne change. Le carnet est relu dès qu'il change.
+
 **Un appareil par calendrier** (`[[driver.options.calendar]]`), lu dans un fichier iCalendar
 (`.ics`) du dossier `data` (`file`, par défaut `calendars/<id>.ics`) :
 
@@ -73,34 +81,5 @@ valables tant que le fichier n'est pas relu avec succès.
 au bout duquel il y revient quand personne n'y touche (réglages de l'écran, « Cet écran au
 repos »). Pour un écran que personne ne règle à la main, l'adresse suffit :
 `http://<maison>:8790/?accueil=calendrier&retour=5#/calendrier`.
-
-**Le calendrier de la maison** (#375) : un calendrier déclaré avec `managed = true` (un seul)
-est écrit par Moli. Une personne (code de la maison) y **ajoute** un événement à la journée
-(nom, premier et dernier jour, et **jour calme** ou non) et en **retire** un, depuis la carte ; tant qu'il est vide, son
-fichier peut manquer. Bornes : 80 caractères pour le nom, un an au plus, finir aujourd'hui ou
-plus tard et commencer dans les douze mois, 200 événements. « Jour calme » est noté dans
-l'événement (`X-MOLI-QUIET:TRUE`, ignoré des autres agendas) : ses jours comptent dans
-`quiet_day` comme ceux d'un calendrier `quiet`, sans que tout le calendrier le soit (des congés
-oui, une visite non). Chaque changement est journalisé
-(réglage `calendar.<instance>.<id>`).
-Ses événements apparaissent aussi sur la page « Calendrier », comme ceux des autres calendriers
-déclarés. Il porte les jours qui changent la vie de la maison (congés, invités, jours calmes) ;
-un rendez-vous ou un anniversaire va plutôt dans la page Famille (`famille.json`), qui ne compte
-pas pour `quiet_day`. La carte le rappelle en une phrase.
-
-```toml
-[[driver.options.calendar]]
-id = "maison"
-name = "Maison"
-file = "calendars/maison.ics"
-quiet = false     # le calendrier entier ne fait pas de jours calmes ; chaque événement le peut
-managed = true
-```
-
-**Remplacer un calendrier par un fichier** : depuis la carte, une personne envoie un `.ics`
-(4 Mo au plus) pour un calendrier déclaré, autre que celui de la maison (le calendrier scolaire
-de la nouvelle année). Le fichier est lu avant tout : pas un calendrier ou aucun événement lu,
-il est refusé et l'ancien reste. Écrit à côté puis renommé ; à la maison seulement (pas depuis
-l'accès à distance) ; journalisé. Un nouveau calendrier se déclare toujours dans `moli.toml`.
 
 Fixture : un extrait du calendrier scolaire de la zone A tel que publié (données publiques ; les `UID` en `@example.com`).

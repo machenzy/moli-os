@@ -173,6 +173,12 @@ telles que les appareils les nomment).
   les modes de la maison restent toujours en haut, hors de la liste : on ne peut pas les cacher par
   mégarde. Un nom inconnu est ignoré et **dit dans le journal** de Moli (à la première lecture, puis quand le
   fichier change) et par `moli-os check-config` (`lib/home-cards.js`, `moli-api` `home_layout`).
+- **Registre des cartes de l'Accueil** (`web/src/maison/lib/accueil-cards.js`, #463) : chaque carte
+  se déclare une fois (`registerCard`) : son bloc (`id`), le nom que lui donne `home`, sa place
+  (`wide`, `tiny`, `first`), ce qu'elle lit pour s'afficher (`shown`) et, si elle se dessine
+  elle-même, son `component`. L'Accueil, la liste des noms (`lib/home-cards.js`) et ses blocs
+  (`lib/accueil.svelte.js`) en découlent ; les cartes du cœur y passent comme les autres. Le
+  serveur garde sa liste (`HOME_CARDS`), vérifiée contre le registre par un test.
 - `cards` (facultatif) : les **cartes de la maison** (#343), écrites à la main pour l'instant :
   un titre, une icône et des lignes d'éléments qui réunissent ce qui sert ensemble (le portail,
   les portes du garage et leur capteur, la caméra de l'entrée…).
@@ -217,8 +223,8 @@ telles que les appareils les nomment).
   - Une personne (code de la maison) choisit où va une carte de la maison (#343) : sous une
     carte que l'assistant montre, « Ajouter à l'accueil » ou « Retirer de l'accueil », pour
     toute la maison (« Personnaliser » sur l'Accueil reste le choix d'un écran). Seule la liste `home`
-    de `home.json` change, réécrite par le serveur à sa place dans le fichier : le reste,
-    écrit à la main, garde son ordre et sa mise en forme. Sans liste, retirer une carte en
+    de `home.json` change ; le fichier est réécrit comme pour les briques et les appareils
+    masqués (un seul écrivain à la fois, fichier temporaire puis renommage). Sans liste, retirer une carte en
     écrit une : l'Accueil tel qu'il était, sans elle. La carte reste dans `cards`.
     Journalisé (réglage `home.home`). `POST` / `DELETE /api/home/cards/{name}`.
   - Suites prévues (#343) : les outils MCP.
@@ -446,20 +452,7 @@ les événements des calendriers et les jours fériés des douze mois à venir (
 groupés par mois, d'abord les trois premiers mois puis tous sur demande. Une pastille par
 calendrier (légende en tête), « jour calme » sur un événement d'un calendrier `quiet` et sur un
 férié, « en cours » sur ce qui a commencé et n'est pas fini. Un calendrier illisible est dit
-avec sa raison. Une personne (code de la maison) ajoute un événement au calendrier de la maison
-(`managed`, nom, du … au …, « jour calme » ou non), et remplace un autre calendrier déclaré par
-un fichier `.ics` (« Remplacer … par un fichier .ics », à la maison seulement) ; chaque
-changement est journalisé, et la carte se relit.
-
-Chaque ligne a les mêmes colonnes : le point de couleur (d'où vient l'événement : un calendrier,
-ou un férié), les jours, le nom, puis **« jour calme »** si la journée l'est (calendrier
-`quiet`, férié, ou événement marqué), quelle qu'en soit la raison. Chaque mois commence par
-ses **week-ends** (« Week-ends 12-13, 19-20, 26-27 », jour calme), et tous les mois des douze
-sont là, même sans événement. Sur un événement du calendrier de la maison, une personne
-bascule « jour calme » d'un clic (lune) ou le **supprime** (corbeille, confirmé) ; un clic sur
-son nom ouvre la ligne pour le **modifier** en entier (nom, jours, jour calme :
-`PUT /api/calendars/{instance}/events/{uid}`, journalisé). Voir
-[integrations/calendar](../../integrations/calendar/README.md).
+avec sa raison. Lecture seule : ajouter un événement passe encore par le fichier `.ics`.
 
 **Le rappel de l'Accueil** (#375) : une pastille discrète après celles du moment (« Vacances de
 Noël dans 8 jours », « Demain : Noël (férié) », « Vacances de Noël, jusqu'au 3 janv. »,

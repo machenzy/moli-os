@@ -39,8 +39,6 @@ pub struct CalendarView {
     pub online: bool,
     /// Whether its file could be read.
     pub read: bool,
-    /// The house's own calendar: a person adds and removes its events.
-    pub managed: bool,
     /// Why it could not, said for a person.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -56,12 +54,6 @@ pub struct EventView {
     pub name: String,
     pub first: String,
     pub last: String,
-    /// The event's `UID`, in the house's own calendar only (to remove it).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub uid: Option<String>,
-    /// This event makes its days quiet by itself (its calendar may not).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub quiet: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -87,23 +79,18 @@ pub(crate) async fn read_text(path: &Path, calendar: &CalendarConfig) -> Result<
             erreur = error
         )
     };
-    let meta = match tokio::fs::metadata(path).await {
-        Ok(meta) => meta,
-        // The house's own calendar before its first event: empty.
-        Err(e) if calendar.managed && e.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(String::new());
-        }
+    let meta = tokio::fs::metadata(path)
+        .await
         // An online calendar not fetched yet (its address just given): no
         // file is expected until then.
-        Err(e) => {
+        .map_err(|e| {
             let key = if calendar.online {
                 "premiere_lecture"
             } else {
                 "fichier_absent"
             };
-            return Err(problem(key, e.to_string()));
-        }
-    };
+            problem(key, e.to_string())
+        })?;
     if meta.len() > MAX_FILE {
         return Err(problem(
             "fichier_illisible",
@@ -165,16 +152,12 @@ impl Calendar {
 fn view(calendar: &CalendarConfig, file: Read, today: Date, until: Date) -> CalendarView {
     let (events, more, problem) = match file {
         Ok(events) => {
-            // The house's own calendar names its events, to remove one.
-            let managed = calendar.managed;
-            let uid =
-                move |e: &'_ ics::Event| -> Option<String> { e.uid.clone().filter(|_| managed) };
-            let mut times: Vec<(Date, Date, &str, Option<String>, bool)> = events
+            let mut times: Vec<(Date, Date, &str)> = events
                 .iter()
                 .flat_map(|e| {
                     e.during(today, until)
                         .into_iter()
-                        .map(move |(from, to)| (from, to, e.name.as_str(), uid(e), e.quiet))
+                        .map(move |(from, to)| (from, to, e.name.as_str()))
                 })
                 .collect();
             times.sort_unstable();
@@ -183,10 +166,8 @@ fn view(calendar: &CalendarConfig, file: Read, today: Date, until: Date) -> Cale
             times.truncate(MAX_EVENTS);
             let events = times
                 .into_iter()
-                .map(|(from, to, name, uid, quiet)| EventView {
+                .map(|(from, to, name)| EventView {
                     name: name.to_owned(),
-                    uid,
-                    quiet,
                     first: from.to_string(),
                     // `to` is the day after the last one; a one-day event
                     // has `to` = `from` + 1.
@@ -203,7 +184,6 @@ fn view(calendar: &CalendarConfig, file: Read, today: Date, until: Date) -> Cale
         quiet: calendar.quiet,
         online: calendar.online,
         read: problem.is_none(),
-        managed: calendar.managed,
         problem,
         events,
         more,
@@ -232,6 +212,7 @@ mod tests {
                 timezone: "Europe/Paris".into(),
                 alsace_moselle: false,
                 calendars,
+                school_holidays_quiet: false,
             },
             Path::new("/data"),
         )
@@ -247,14 +228,11 @@ mod tests {
             online: false,
             color: None,
             person: None,
-            managed: false,
         }
     }
 
     fn event(name: &str, from: Date, until: Date) -> ics::Event {
         ics::Event {
-            uid: None,
-            quiet: false,
             name: name.into(),
             from,
             until,
@@ -302,8 +280,6 @@ mod tests {
                 name: "Congés".into(),
                 first: "2026-12-01".into(),
                 last: "2026-12-07".into(),
-                uid: None,
-                quiet: false,
             }]
         );
         // Over before today: gone.
@@ -374,6 +350,7 @@ mod tests {
                 timezone: "Europe/Paris".into(),
                 alsace_moselle: false,
                 calendars: vec![declared("vacances", true), declared("absent", false)],
+                school_holidays_quiet: false,
             },
             &dir,
         )
