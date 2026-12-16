@@ -327,7 +327,9 @@
 <div class="accueil">
   <header class="hello">
     <p class="date">{longDate(home.now)}</p>
-    <h1>{greeting(home.now)}</h1>
+    <!-- Shyrka : le bonjour dit le prénom de la personne connectée ; seul sans
+         session nominative (écran mural). -->
+    <h1>{hub.session.person?.name ? t('maison.accueil.bonjour_nom', { salut: greeting(home.now), name: hub.session.person.name }) : greeting(home.now)}</h1>
     <p class="time num">{clock(home.now)}</p>
   </header>
 

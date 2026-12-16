@@ -10,6 +10,7 @@
   "maison.accueil.mode.nuit": "Nuit",
   "maison.accueil.mode.absent": "Absent",
   "maison.accueil.mode.vacances": "Vacances",
+  "maison.accueil.bonjour_nom": "{salut}, {name}",
   "maison.accueil.mode_action": "Mode {mode}",
   "maison.accueil.mode_maison": "Mode de la maison",
   "maison.accueil.raccourcis": "Raccourcis",
