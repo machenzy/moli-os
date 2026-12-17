@@ -30,6 +30,11 @@
   import CustomCard from '../ui/CustomCard.svelte';
   import { calendarPresent, reminder, reminderText } from '../lib/calendars.js';
 
+  /** Shyrka : `only` montre l'en-tête de l'Accueil (date, bonjour, heure, pastilles)
+   *  et seulement ces blocs, dans cet ordre : la page d'une personne (bloc
+   *  `accueil` de home.json `people.<id>`). `name` : le prénom du bonjour. */
+  let { only = null, name = null } = $props();
+  const who = $derived(name ?? hub.session?.person?.name);
   const cfg = $derived(home.config ?? {});
   const out = $derived(cfg.outdoor ?? {});
   const alarms = $derived(alarmDevices());
@@ -218,7 +223,7 @@
   const listed = $derived(houseBlocks(cfg.home, cards.map((c) => c.id)));
   const available = $derived(listed.filter(has));
   let editing = $state(false);
-  const blocks = $derived(ordered(available));
+  const blocks = $derived(ordered(only ? only.filter(has) : available));
   const away = $derived(ordered(allBlocks(cards.map((c) => c.id)).filter((id) => has(id) && !listed.includes(id))));
   let wide = $state(false);
   onMount(() => {
@@ -325,11 +330,11 @@
     <p class="date">{longDate(home.now)}</p>
     <!-- Shyrka : le bonjour dit le prénom de la personne connectée ; seul sans
          session nominative (écran mural). -->
-    <h1>{hub.session?.person?.name ? t('maison.accueil.bonjour_nom', { salut: greeting(home.now), name: hub.session.person.name }) : greeting(home.now)}</h1>
+    <h1>{who ? t('maison.accueil.bonjour_nom', { salut: greeting(home.now), name: who }) : greeting(home.now)}</h1>
     <p class="time num">{clock(home.now)}</p>
   </header>
 
-  {#if shortcuts.length}
+  {#if shortcuts.length && !only}
     <div class="shortcuts" role="group" aria-label={t('maison.accueil.raccourcis')}>
       {#each shortcuts as s (s.point)}
         {@const on = shortcutOn(s)}
@@ -345,7 +350,7 @@
     </div>
   {/if}
 
-  {#if modes.length}
+  {#if modes.length && !only}
     <div class="modes" role="radiogroup" aria-label={t('maison.accueil.mode_maison')}>
       {#each modes as m (m)}
         <button role="radio" aria-checked={m === mode} class:on={m === mode} disabled={pending(modeDevice.id, 'state')} onclick={() => setMode(m)}>
@@ -372,7 +377,7 @@
     {/if}
   </section>
 
-  <FirstSteps />
+  {#if !only}<FirstSteps />{/if}
 
   {#each alarms as a (a.id)}
     <AlarmCard id={a.id} />
@@ -398,7 +403,9 @@
     {/each}
   </div>
 
-  {#if editing}
+  {#if only}
+    <!-- La page d'une personne ne se règle pas d'ici. -->
+  {:else if editing}
     <section class="card perso">
       <p class="pick-hint">{t('maison.accueil.perso.partout')}</p>
       {#if away.length}

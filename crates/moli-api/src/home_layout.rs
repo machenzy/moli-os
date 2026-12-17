@@ -29,7 +29,7 @@ pub const HOME_CARDS: &[&str] = &[
 
 /// What a person's own Accueil (`people.<id>.page`) is made of: the kinds the
 /// dashboard draws (`PERSON_BLOCKS`, `web/src/maison/lib/person-home.js`).
-pub const PERSON_BLOCKS: &[&str] = &["buttons", "light", "lights", "climate", "warmth"];
+pub const PERSON_BLOCKS: &[&str] = &["buttons", "light", "lights", "climate", "warmth", "accueil"];
 
 /// The icon names the dashboard draws (`web/src/maison/lib/icons.js`).
 fn icons() -> &'static HashSet<&'static str> {
