@@ -7,6 +7,7 @@
   import LightGroup from '../ui/LightGroup.svelte';
   import LightTile from '../ui/LightTile.svelte';
   import WarmthCard from '../ui/WarmthCard.svelte';
+  import Accueil from './Accueil.svelte';
 
   /** One person's Accueil (home.json `people.<id>`, lib/person-home.js): what
    *  they use, big, and nothing else. The rest of the house is one link away. */
@@ -15,6 +16,9 @@
   const alarms = $derived(alarmDevices());
   const urgent = $derived(dangers());
   const warmth = $derived(home.config?.favorites?.warmth);
+  // Shyrka : avec un bloc `accueil`, l'en-tête de l'Accueil (bonjour, pastilles,
+  // alarmes) remplace celui de cette page.
+  const header = $derived(mine.blocks.some((b) => b.kind === 'accueil'));
 
   // Lights put out together: how many of them are lit.
   const lit = (b) => b.off.filter((id) => reachable(id) && isOn(id));
@@ -43,18 +47,22 @@
 </script>
 
 <div class="mine">
-  <h1 class="page-title">{name ? t('maison.ecran.bonjour', { salut: greeting(home.now), name }) : greeting(home.now)}</h1>
+  {#if !header}
+    <h1 class="page-title">{name ? t('maison.ecran.bonjour', { salut: greeting(home.now), name }) : greeting(home.now)}</h1>
 
-  {#each urgent as n (n.text)}
-    <a class="chip {n.tone}" href={n.href}><Icon name={n.icon} size={18} />{n.text}</a>
-  {/each}
-  {#each alarms as a (a.id)}
-    <AlarmCard id={a.id} />
-  {/each}
+    {#each urgent as n (n.text)}
+      <a class="chip {n.tone}" href={n.href}><Icon name={n.icon} size={18} />{n.text}</a>
+    {/each}
+    {#each alarms as a (a.id)}
+      <AlarmCard id={a.id} />
+    {/each}
+  {/if}
 
   {#each mine.blocks as b, i (i)}
     {#if b.title}<h2>{b.title}</h2>{/if}
-    {#if b.kind === 'buttons'}
+    {#if b.kind === 'accueil'}
+      <Accueil only={b.cards} {name} />
+    {:else if b.kind === 'buttons'}
       <div class="buttons">
         {#each b.items as item, n (n)}
           {@const now = look(item)}

@@ -4,7 +4,7 @@
 // Pure, tested in person-home.test.js.
 
 /** What a page is made of (`moli-api` home_layout checks the same names). */
-export const PERSON_BLOCKS = ['buttons', 'light', 'lights', 'climate', 'warmth'];
+export const PERSON_BLOCKS = ['buttons', 'light', 'lights', 'climate', 'warmth', 'accueil'];
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const own = (o, key) => (o && typeof o === 'object' && Object.hasOwn(o, key) ? o[key] : null);
@@ -32,6 +32,8 @@ function block(b) {
     const items = list(b.items).map(button).filter(Boolean);
     return items.length ? { ...b, items } : null;
   }
+  // Shyrka : l'en-tête de l'Accueil de la maison et ces blocs-là (`cards`).
+  if (b.kind === 'accueil') return { ...b, cards: list(b.cards).filter((c) => typeof c === 'string') };
   if (b.kind === 'light') return list(b.lights).length ? b : null;
   if (b.kind === 'lights') {
     const items = list(b.items).filter((l) => typeof l?.id === 'string');
