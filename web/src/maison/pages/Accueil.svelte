@@ -236,7 +236,7 @@
   // Two columns only when each has something: a house whose Accueil lists
   // no large block (no lights, no climate) would leave the main one empty.
   // It gets one flow instead, three abreast on a wide screen.
-  const split = $derived(wide && blocks.some((b) => b.wide) && blocks.some((b) => !b.wide));
+  const split = $derived(!only && wide && blocks.some((b) => b.wide) && blocks.some((b) => !b.wide));
   const columns = $derived(split ? [blocks.filter((b) => b.wide), blocks.filter((b) => !b.wide)] : [blocks]);
 
   // The door plays live (WebRTC, straight from the camera) where this
@@ -383,7 +383,7 @@
     <AlarmCard id={a.id} />
   {/each}
 
-  <div class="grid" class:wide={split} class:three={wide && !split} class:editing>
+  <div class="grid" class:wide={split} class:three={wide && !split && !only} class:only={!!only} class:editing>
     {#each columns as col, c (c)}
       <div class="col" class:main={split && c === 0} class:aside={split && c === 1}>
         {#each col as b (b.id)}
@@ -726,6 +726,11 @@
   /* A block with nothing to show (no routine yet) takes no place. */
   .block:not(:has(*)) {
     display: none;
+  }
+
+  /* Shyrka : la page d'une personne, une seule colonne pleine largeur. */
+  .grid.only {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* A wide screen without a large block: one flow, three abreast. */
