@@ -10,6 +10,7 @@
   "maison.accueil.mode.nuit": "Night",
   "maison.accueil.mode.absent": "Away",
   "maison.accueil.mode.vacances": "Vacation",
+  "maison.accueil.bonjour_nom": "{salut}, {name}",
   "maison.accueil.mode_action": "{mode} mode",
   "maison.accueil.mode_maison": "House mode",
   "maison.accueil.annonces_retablies": "Announcements back on",
@@ -567,5 +568,13 @@
   "maison.meteo.avion.monte": "Climbing",
   "maison.meteo.avion.descend": "Descending",
   "maison.meteo.avion.appareil": "Aircraft",
-  "maison.meteo.avion.immatriculation": "Registration"
+  "maison.meteo.avion.immatriculation": "Registration",
+  "maison.ecran.bonjour": "{salut}, {name}",
+  "maison.ecran.allume": "On",
+  "maison.ecran.eteint": "Off",
+  "maison.ecran.en_place": "Set",
+  "maison.ecran.ne_repond_pas": "Not answering",
+  "maison.ecran.blanc": "White",
+  "maison.ecran.blanc_doux": "Soft white",
+  "maison.ecran.toute_la_maison": "See the whole house"
 }
