@@ -32,8 +32,9 @@
 
   /** Shyrka : `only` montre l'en-tête de l'Accueil (date, bonjour, heure, pastilles)
    *  et seulement ces blocs, dans cet ordre : la page d'une personne (bloc
-   *  `accueil` de home.json `people.<id>`). `name` : le prénom du bonjour. */
-  let { only = null, name = null } = $props();
+   *  `accueil` de home.json `people.<id>`). `name` : le prénom du bonjour.
+   *  `sizes` : la place de chaque bloc sur un affichage (`#/affichage/<nom>`). */
+  let { only = null, name = null, sizes = null } = $props();
   const who = $derived(name ?? hub.session?.person?.name);
   const cfg = $derived(home.config ?? {});
   const out = $derived(cfg.outdoor ?? {});
@@ -387,7 +388,7 @@
     {#each columns as col, c (c)}
       <div class="col" class:main={split && c === 0} class:aside={split && c === 1}>
         {#each col as b (b.id)}
-          <div class="block" class:tiny={b.tiny} class:full={b.wide}>
+          <div class="block" class:tiny={b.tiny} class:full={b.wide} data-size={sizes?.[b.id]}>
             {#if editing}
               <div class="edit-bar">
                 <span class="edit-name">{blockName(b.id)}</span>

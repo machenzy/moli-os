@@ -576,5 +576,12 @@
   "maison.ecran.ne_repond_pas": "Not answering",
   "maison.ecran.blanc": "White",
   "maison.ecran.blanc_doux": "Soft white",
-  "maison.ecran.toute_la_maison": "See the whole house"
+  "maison.ecran.toute_la_maison": "See the whole house",
+
+  "maison.affichage.diaporama": "Slideshow",
+  "maison.affichage.photos_source": "No photo source: give the address of a house photo service in `slideshow.source`.",
+  "maison.affichage.photos_aucune": "No photos yet.",
+  "maison.affichage.introuvable": "No display “{name}”",
+  "maison.affichage.aide": "A display is described in home.json, under `displays` (see docs/affichage.md).",
+  "maison.affichage.connus": "The house’s displays: {names}"
 }

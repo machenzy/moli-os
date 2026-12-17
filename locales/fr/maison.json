@@ -576,5 +576,12 @@
   "maison.ecran.ne_repond_pas": "Ne répond pas",
   "maison.ecran.blanc": "Blanc",
   "maison.ecran.blanc_doux": "Blanc doux",
-  "maison.ecran.toute_la_maison": "Voir toute la maison"
+  "maison.ecran.toute_la_maison": "Voir toute la maison",
+
+  "maison.affichage.diaporama": "Diaporama",
+  "maison.affichage.photos_source": "Aucune source de photos : indiquez l’adresse d’un service photos de la maison dans `slideshow.source`.",
+  "maison.affichage.photos_aucune": "Aucune photo pour l’instant.",
+  "maison.affichage.introuvable": "Aucun affichage « {name} »",
+  "maison.affichage.aide": "Un affichage se décrit dans home.json, section `displays` (voir docs/affichage.md).",
+  "maison.affichage.connus": "Affichages de la maison : {names}"
 }

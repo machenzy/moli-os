@@ -43,6 +43,8 @@
   import { printersPresent, camerasUseful, speakersPresent, salonUseful, outdoorUseful, readHidden, toggleHidden, menuTabs } from './lib/tabs.js';
   import { withBricks, brickOf, brickOn } from './lib/bricks.js';
   import { personHome, personTabs, shownPerson } from './lib/person-home.js';
+  import { displayOf } from './lib/affichage.js';
+  import Affichage from './pages/Affichage.svelte';
   import { energy, refresh as readEnergy } from './lib/energy-live.svelte.js';
   import { mapUseful } from './lib/map-tab.js';
   import { isValve } from './lib/capabilities.js';
@@ -357,10 +359,14 @@
 
   // Auto: night after sunset (the house's own daylight), else the system's.
   const daylight = $derived(value(home.config?.outdoor?.weather, 'daylight'));
+  // Shyrka : un affichage (#/affichage/<nom>) porte son propre côté, jour, nuit ou auto.
+  const side = $derived(
+    page === 'affichage' ? ({ day: 'light', night: 'dark' }[displayOf(home.config, route.split('/')[1])?.theme] ?? 'auto') : home.theme,
+  );
   const theme = $derived(
-    home.theme === 'light'
+    side === 'light'
       ? 'day'
-      : home.theme === 'dark'
+      : side === 'dark'
         ? 'night'
         : daylight === false
           ? 'night'
@@ -522,6 +528,9 @@
     {:else if page === 'atelier'}
       <!-- Every device, raw (owners): loaded only when visited. -->
       {#await import('../Atelier.svelte') then { default: Atelier }}<Atelier />{/await}
+    {:else if page === 'affichage'}
+      <!-- Shyrka : un écran que personne ne touche (télé, tablette murale), en lecture seule. -->
+      <Affichage name={route.split('/')[1] ?? ''} />
     {:else if page === 'historique'}
       <!-- What the assistants changed, and « Défaire »: loaded only when visited. -->
       {#await import('./pages/Historique.svelte') then { default: Historique }}<Historique />{/await}
