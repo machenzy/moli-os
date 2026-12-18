@@ -15,7 +15,10 @@ Une petite appli Android TV qui montre **un affichage de la maison**
 
 ## Construire
 
-La CI (`.github/workflows/affichage.yml`) construit un APK debug, et un APK
+La CI (`.github/workflows/affichage.yml`) tourne à chaque PR qui touche
+`companions/affichage` et à chaque poussée sur `shyrka` (« Run workflow » n'existe
+que pour un fichier présent sur la branche par défaut, ici `main`, miroir de l'amont).
+Elle construit un APK debug, et un APK
 **signé avec une clé fixe** quand le dépôt a ces secrets (Settings › Secrets and
 variables › Actions) :
 
