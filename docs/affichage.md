@@ -53,7 +53,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `alerts` | les pastilles d'alerte de l'Accueil (porte, fumée, piles…) | `true` |
 | `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |
 | `cards[].size` | `small` (une colonne), `wide` (toute la ligne), `tall` (deux lignes), `large` (les deux) | `wide` pour les grandes cartes de l'Accueil, sinon `small` |
-| `announcements` | le dernier message de Moli à toute la maison, en bas | `false` |
+| `announcements` | le dernier message de Moli à toute la maison, ou la dernière phrase dite à voix haute par une enceinte, en bas, pendant 10 minutes | `false` |
 | `slideshow.enabled` | diaporama à gauche | `false` |
 | `slideshow.title` | titre affiché sur les photos, vide pour aucun | vide |
 | `slideshow.mode` | `single` (une photo à la fois) ou `mosaic` (une à trois photos composées) | `mosaic` |

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zoomFor, displayName, displayNames, displayOf, photoOrder, photoSource, photosPerRound } from './affichage.js';
+import { lastSpoken, zoomFor, displayName, displayNames, displayOf, photoOrder, photoSource, photosPerRound } from './affichage.js';
 
 const config = {
   displays: {
@@ -81,4 +81,18 @@ test('the zoom: as given, or auto from the screen width', () => {
   assert.equal(zoomFor('auto', 1920), 1);
   assert.equal(zoomFor('auto', 0), 1);
   assert.equal(zoomFor(0.8, 960), 0.8);
+});
+
+test('the newest sentence a speaker says aloud', () => {
+  const devices = {
+    a: { id: 'a', state: { speaking: { value: 'Bonjour', ts: 10 } } },
+    b: { id: 'b', state: { speaking: { value: ' À table ! ', ts: 20 } } },
+    c: { id: 'c', state: { speaking: { value: null, ts: 30 } } },
+    d: { id: 'd', state: { speaking: { value: '  ', ts: 40 } } },
+    e: { id: 'e', state: {} },
+  };
+  assert.deepEqual(lastSpoken(devices), { id: 'b', message: 'À table !', ts: 20 });
+  assert.deepEqual(lastSpoken(devices, 15), { id: 'b', message: 'À table !', ts: 20 });
+  assert.equal(lastSpoken(devices, 20), null);
+  assert.equal(lastSpoken(null), null);
 });

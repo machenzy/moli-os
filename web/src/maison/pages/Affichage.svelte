@@ -1,7 +1,7 @@
 <script>
-  import { home, hub, readPref } from '../lib/home.svelte.js';
+  import { home, hub, readPref, nameOf } from '../lib/home.svelte.js';
   import { accueilCard } from '../lib/accueil-cards.js';
-  import { displayName, displayNames, displayOf, SLIDE_SIZES, zoomFor } from '../lib/affichage.js';
+  import { displayName, displayNames, displayOf, lastSpoken, SLIDE_SIZES, zoomFor } from '../lib/affichage.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
   import Accueil from './Accueil.svelte';
   import Diaporama from '../ui/Diaporama.svelte';
@@ -19,11 +19,16 @@
   const slides = $derived(shown?.slideshow);
   const source = $derived(slides?.source || readPref('maison-photos', ''));
 
-  // Moli's last word to the whole house, for ten minutes (as on the wall).
+  // Moli's last word to the whole house, for ten minutes (as on the wall):
+  // a notice, or a sentence a speaker says aloud (its `speaking` point).
   let said = $state(null);
   $effect(() => {
     const n = hub.notices.find((x) => x.to == null && typeof x.message === 'string');
-    if (n && n.ts !== said?.ts) said = n;
+    if (n && n.ts > (said?.ts ?? 0)) said = n;
+  });
+  $effect(() => {
+    const spoken = lastSpoken(hub.devices, said?.ts ?? 0);
+    if (spoken) said = { ...spoken, title: t('maison.affichage.annonce_sur', { name: nameOf(spoken.id) }) };
   });
   const fresh = $derived(said && home.now - said.ts < 10 * 60_000 ? said : null);
   let width = $state(typeof window === 'undefined' ? 1920 : window.innerWidth);
