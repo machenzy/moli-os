@@ -49,8 +49,12 @@ adb install -r app-release.apk
 adb shell am start -n org.moli.affichage/.SetupActivity --es baseUrl http://192.168.1.10:8790 --es display tele_cuisine
 ```
 
-Ou depuis la télé : l'appli « Moli Affichage » dans la liste des applis, l'adresse,
-le nom, **Enregistrer**, **Aperçu**.
+Ou depuis la télé : l'appli « Réglages Moli Affichage » dans la liste des applis,
+l'adresse, le nom, **Enregistrer**, **Aperçu**.
+
+L'appli « Moli Affichage » ouvre l'affichage tout de suite, sans attendre
+l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme. Tant qu'elle
+n'est pas réglée, elle ouvre les réglages.
 
 Choisir l'économiseur : **Réglages de l'économiseur** dans l'appli, ou par adb quand
 la télé n'a pas cet écran :
