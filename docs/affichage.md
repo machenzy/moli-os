@@ -62,6 +62,10 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `slideshow.size` | part de la largeur : `small` (40 %), `medium` (50 %), `large` (60 %) | `large` |
 | `slideshow.source` | adresse d'un service photos sur le réseau de la maison, qui sert `photos.json` (`{ "photos": ["/a.jpg", …] }`) avec l'en-tête CORS ; sinon celle donnée à l'écran par `&photos=` | aucune |
 
+Les cartes prennent la hauteur qui reste sous l'en-tête et les alertes, au-dessus des
+annonces : un affichage ne défile pas. Une caméra montre son image entière dans la
+hauteur que lui donnent les autres cartes de sa ligne.
+
 Le nom d'un affichage : lettres, chiffres, `_` et `-`. `#/affichage` sans nom
 ouvre le premier par ordre alphabétique.
 

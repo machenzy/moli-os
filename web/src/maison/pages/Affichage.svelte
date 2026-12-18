@@ -170,6 +170,54 @@
     grid-row: span 2;
   }
 
+  /* The cards take the height that is left, never more: a row gives way
+     (the house's header, alerts and announcements stay whole), and a
+     camera shows its whole picture in the room its row is given. */
+  .house :global(.accueil) {
+    height: 100%;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .house :global(.grid.only) {
+    min-height: 0;
+    grid-auto-rows: minmax(0, auto);
+    align-items: stretch;
+  }
+  .house :global(.grid.only .block) {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .house :global(.grid.only .block > *) {
+    flex: 1;
+    min-height: 0;
+  }
+  .house :global(.grid.only .custom) {
+    display: flex;
+    flex-direction: column;
+  }
+  .house :global(.grid.only .custom .row:has(.cam)) {
+    flex: 1;
+    min-height: 0;
+  }
+  /* The picture asks for no height of its own: its row's other cards set it. */
+  .house :global(.grid.only .custom .cam) {
+    position: relative;
+    height: 100%;
+    min-height: 160px;
+  }
+  .house :global(.grid.only .custom figure.cam) {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+  }
+  .house :global(.grid.only .custom .frame) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .house :global(.grid.only .custom .frame img) {
+    object-fit: contain;
+  }
+
   .announce {
     flex: none;
     padding: 18px 22px;
