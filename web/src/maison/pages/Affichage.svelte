@@ -1,7 +1,7 @@
 <script>
   import { home, hub, readPref } from '../lib/home.svelte.js';
   import { accueilCard } from '../lib/accueil-cards.js';
-  import { displayName, displayNames, displayOf, SLIDE_SIZES } from '../lib/affichage.js';
+  import { displayName, displayNames, displayOf, SLIDE_SIZES, zoomFor } from '../lib/affichage.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
   import Accueil from './Accueil.svelte';
   import Diaporama from '../ui/Diaporama.svelte';
@@ -26,8 +26,12 @@
     if (n && n.ts !== said?.ts) said = n;
   });
   const fresh = $derived(said && home.now - said.ts < 10 * 60_000 ? said : null);
+  let width = $state(typeof window === 'undefined' ? 1920 : window.innerWidth);
+  const zoom = $derived(shown ? zoomFor(shown.scale, width) : 1);
   const hm = (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 </script>
+
+<svelte:window bind:innerWidth={width} />
 
 {#if home.config}
   <div
@@ -52,7 +56,7 @@
           <Diaporama {source} mode={slides.mode} seconds={slides.seconds} shuffle={slides.shuffle} title={slides.title} />
         </div>
       {/if}
-      <div class="right" style:zoom={shown.scale === 1 ? null : shown.scale}>
+      <div class="right" style:zoom={zoom === 1 ? null : zoom}>
         <div class="house">
           <Accueil only={shown.cards.map((c) => c.id)} {sizes} />
         </div>

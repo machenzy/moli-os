@@ -26,7 +26,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
   "displays": {
     "tele_cuisine": {
       "theme": "auto",
-      "scale": 1,
+      "scale": "auto",
       "header": { "date": true, "greeting": true, "clock": true },
       "alerts": true,
       "cards": ["weather", { "card": "energy", "size": "wide" }, "outside", "custom:entrees"],
@@ -48,7 +48,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | Clé | Valeurs | Par défaut |
 |---|---|---|
 | `theme` | `auto` (suit le jour et la nuit de la maison), `day`, `night` | `auto` |
-| `scale` | 0,5 à 2 : agrandit ou réduit la colonne de droite (une télé qui annonce 960 px de large) | 1 |
+| `scale` | `"auto"` : la page dessinée comme sur un écran de 1920 px de large, quelle que soit sa taille (une télé qui annonce 960 px : 0,5) ; ou un nombre de 0,3 à 2 pour agrandir ou réduire la colonne de droite | 1 |
 | `header.date`, `.greeting`, `.clock` | afficher ou non chaque élément de l'en-tête | tous affichés |
 | `alerts` | les pastilles d'alerte de l'Accueil (porte, fumée, piles…) | `true` |
 | `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |

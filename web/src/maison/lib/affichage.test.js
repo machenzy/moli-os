@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayName, displayNames, displayOf, photoOrder, photoSource, photosPerRound } from './affichage.js';
+import { zoomFor, displayName, displayNames, displayOf, photoOrder, photoSource, photosPerRound } from './affichage.js';
 
 const config = {
   displays: {
@@ -72,4 +72,13 @@ test('photo order and how many per round', () => {
   assert.equal(photosPerRound('single', 2, 10), 1);
   assert.deepEqual([0, 1, 2].map((r) => photosPerRound('mosaic', r, 10)), [2, 1, 3]);
   assert.equal(photosPerRound('mosaic', 2, 2), 2);
+});
+
+test('the zoom: as given, or auto from the screen width', () => {
+  assert.equal(displayOf({ displays: { a: { scale: 'auto' } } }, 'a').scale, 'auto');
+  assert.equal(displayOf({ displays: { a: { scale: 0.1 } } }, 'a').scale, 0.3);
+  assert.equal(zoomFor('auto', 960), 0.5);
+  assert.equal(zoomFor('auto', 1920), 1);
+  assert.equal(zoomFor('auto', 0), 1);
+  assert.equal(zoomFor(0.8, 960), 0.8);
 });
