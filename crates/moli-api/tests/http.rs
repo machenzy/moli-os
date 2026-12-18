@@ -4657,6 +4657,11 @@ name = \"Essai\"
     assert_eq!(answer["ok"], json!(false), "{answer}");
 }
 
+/// The Accueil's list (`home`) in a `home.json` on disk.
+fn home_list(file: &std::path::Path) -> Json {
+    serde_json::from_str::<Json>(&std::fs::read_to_string(file).unwrap()).unwrap()["home"].clone()
+}
+
 /// #343: a person puts one of the house's cards on the Accueil, or takes a
 /// card off; only `home` changes in the file written by hand; journaled.
 /// Without the code, nothing changes.
@@ -4716,9 +4721,7 @@ async fn a_person_chooses_the_cards_of_the_accueil() {
     let (status, body) =
         request_with(&addr, "POST", "/api/home/cards/custom:entrees", None, &pin).await;
     assert_eq!(status, 200, "{body}");
-    let home =
-        serde_json::from_str::<Json>(&std::fs::read_to_string(&file).unwrap()).unwrap()["home"]
-            .clone();
+    let home = home_list(&file);
     assert_eq!(
         home.as_array().unwrap().last().unwrap(),
         "custom:entrees",
@@ -4734,9 +4737,7 @@ async fn a_person_chooses_the_cards_of_the_accueil() {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    let home =
-        serde_json::from_str::<Json>(&std::fs::read_to_string(&file).unwrap()).unwrap()["home"]
-            .clone();
+    let home = home_list(&file);
     assert_eq!(
         home,
         serde_json::json!(["weather", "custom:entrees", "lights"])
