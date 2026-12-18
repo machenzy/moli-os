@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Moli Display</string>
+    <string name="setup_help">Moli Display shows one of the house\'s displays (home.json `displays`) as Android\'s screensaver, read only. Enter Moli\'s local address and the display\'s name.</string>
+    <string name="base_url">Moli\'s address (e.g. http://192.168.1.10:8790)</string>
+    <string name="display_name">Display name (e.g. kitchen_tv)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved. Try the preview, then choose Moli Display in Android\'s screensaver settings.</string>
+    <string name="invalid">Address or name not valid: http(s)://host[:port] only, and a name of letters, digits, _ or -.</string>
+    <string name="preview">Preview</string>
+    <string name="screensaver_settings">Screensaver settings</string>
+    <string name="no_settings">This TV has no screensaver settings screen: see the README (adb).</string>
+    <string name="unreachable">Moli unreachable, retrying…</string>
+</resources>

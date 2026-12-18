@@ -1,0 +1,63 @@
+# Shyrka : l'appli télé « Moli Affichage » (companions/affichage).
+# APK debug à chaque fois ; APK signé avec la clé fixe quand les secrets
+# AFFICHAGE_KEYSTORE_B64, AFFICHAGE_KEYSTORE_PASSWORD, AFFICHAGE_KEY_ALIAS et
+# AFFICHAGE_KEY_PASSWORD existent (jamais pour une PR venue d'un autre dépôt).
+name: affichage
+on:
+  pull_request:
+    paths: ['companions/affichage/**', '.github/workflows/affichage.yml']
+  push:
+    branches: [shyrka]
+    paths: ['companions/affichage/**', '.github/workflows/affichage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: affichage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: companions/affichage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"'
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.AFFICHAGE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/affichage.jks"
+            echo "AFFICHAGE_KEYSTORE=$RUNNER_TEMP/affichage.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing key: debug APK only."
+          fi
+      - name: APK and Android lint
+        env:
+          AFFICHAGE_KEYSTORE_PASSWORD: ${{ secrets.AFFICHAGE_KEYSTORE_PASSWORD }}
+          AFFICHAGE_KEY_ALIAS: ${{ secrets.AFFICHAGE_KEY_ALIAS }}
+          AFFICHAGE_KEY_PASSWORD: ${{ secrets.AFFICHAGE_KEY_PASSWORD }}
+          AFFICHAGE_VERSION_CODE: ${{ github.run_number }}
+        run: python scripts/gradle-ci.py
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/affichage.jks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moli-affichage
+          path: |
+            companions/affichage/app/build/outputs/apk/release/app-release.apk
+            companions/affichage/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 30
