@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Moli Affichage</string>
+    <string name="setup_name">Réglages Moli Affichage</string>
+    <string name="setup_help">Moli Affichage montre un des affichages de la maison (home.json `displays`) en économiseur d\'écran Android, en lecture seule. Indiquez l\'adresse locale de Moli et le nom de l\'affichage.</string>
+    <string name="base_url">Adresse de Moli (ex. http://192.168.1.10:8790)</string>
+    <string name="display_name">Nom de l\'affichage (ex. tele_cuisine)</string>
+    <string name="save">Enregistrer</string>
+    <string name="saved">Enregistré. Essayez l\'aperçu, puis choisissez Moli Affichage dans les réglages de l\'économiseur d\'écran.</string>
+    <string name="invalid">Adresse ou nom invalide : http(s)://hôte[:port] seulement, et un nom en lettres, chiffres, _ ou -.</string>
+    <string name="preview">Aperçu</string>
+    <string name="screensaver_settings">Réglages de l\'économiseur</string>
+    <string name="no_settings">Cette télé n\'a pas d\'écran de réglage de l\'économiseur : voir le README (adb).</string>
+    <string name="unreachable">Moli injoignable, nouvel essai…</string>
+</resources>

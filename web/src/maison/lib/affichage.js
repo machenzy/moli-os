@@ -9,7 +9,7 @@
 //   "displays": {
 //     "tele_cuisine": {
 //       "theme": "auto",                      // auto | day | night
-//       "scale": 1,                           // 0.5 to 2: the right side, bigger or smaller
+//       "scale": "auto",                      // auto (as on a 1920 px screen) or 0.3 to 2
 //       "header": { "date": true, "greeting": true, "clock": true },
 //       "alerts": true,
 //       "cards": ["weather", { "card": "energy", "size": "wide" }, "custom:entrees"],
@@ -91,7 +91,7 @@ export function displayOf(config, name, wide = () => false) {
   return {
     name: chosen,
     theme: oneOf(d.theme, THEMES, 'auto'),
-    scale: Number.isFinite(d.scale) ? Math.min(2, Math.max(0.5, d.scale)) : 1,
+    scale: d.scale === 'auto' ? 'auto' : Number.isFinite(d.scale) ? Math.min(2, Math.max(0.3, d.scale)) : 1,
     header: {
       date: flag(own(header, 'date'), true),
       greeting: flag(own(header, 'greeting'), true),
@@ -120,3 +120,8 @@ export function photoOrder(urls, shuffle, random = Math.random) {
  *  one to three, varied from one round to the next (as on the wall). */
 export const photosPerRound = (mode, round, available) =>
   Math.min(mode === 'single' ? 1 : [2, 1, 3, 2, 3, 1][round % 6], available);
+
+/** The zoom of the right side: a number as given, or for `auto` the screen
+ *  drawn as if it were 1920 px wide (a TV that says 960 px: 0.5). */
+export const zoomFor = (scale, width) =>
+  scale === 'auto' ? (Number.isFinite(width) && width > 0 ? Math.round((width / 1920) * 100) / 100 : 1) : scale;

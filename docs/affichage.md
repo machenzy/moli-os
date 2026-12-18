@@ -26,7 +26,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
   "displays": {
     "tele_cuisine": {
       "theme": "auto",
-      "scale": 1,
+      "scale": "auto",
       "header": { "date": true, "greeting": true, "clock": true },
       "alerts": true,
       "cards": ["weather", { "card": "energy", "size": "wide" }, "outside", "custom:entrees"],
@@ -48,7 +48,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | Clé | Valeurs | Par défaut |
 |---|---|---|
 | `theme` | `auto` (suit le jour et la nuit de la maison), `day`, `night` | `auto` |
-| `scale` | 0,5 à 2 : agrandit ou réduit la colonne de droite (une télé qui annonce 960 px de large) | 1 |
+| `scale` | `"auto"` : la page dessinée comme sur un écran de 1920 px de large, quelle que soit sa taille (une télé qui annonce 960 px : 0,5) ; ou un nombre de 0,3 à 2 pour agrandir ou réduire la colonne de droite | 1 |
 | `header.date`, `.greeting`, `.clock` | afficher ou non chaque élément de l'en-tête | tous affichés |
 | `alerts` | les pastilles d'alerte de l'Accueil (porte, fumée, piles…) | `true` |
 | `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |
@@ -67,6 +67,43 @@ ouvre le premier par ordre alphabétique.
 
 Les réglages d'écran habituels s'ajoutent à l'adresse : `&veille=10&presence=…`
 met l'écran au noir quand personne n'est là.
+
+## Alertes de la maison (`alerts`, `battery_warning`)
+
+Les pastilles d'alerte (sur l'Accueil et sur chaque affichage) disent d'office
+la fumée, l'eau, les piles faibles, les demandes en attente… La maison peut y
+ajouter les siennes, sur n'importe quel point d'un appareil, une aide comprise.
+Une alerte se montre tant que sa condition tient, puis s'efface.
+
+```json
+{
+  "battery_warning": 25,
+  "alerts": [
+    { "id": "z2m:0x…", "point": "contact", "is": false, "text": "{name} ouverte", "icon": "door-open" },
+    { "id": "maison:mode_canicule", "point": "on", "is": true, "text": "Mode canicule actif", "icon": "sun" },
+    { "id": [{ "id": "maison:volet_a_auto", "name": "Cuisine" }, { "id": "maison:volet_b_auto", "name": "Salon" }],
+      "point": "on", "is": true, "group": true, "text": "Volets fermés auto : {names}", "icon": "shutter", "tone": "cool" },
+    { "id": [{ "id": "z2m:0x…", "name": "Cuisine" }], "point": "temperature",
+      "above": "maison:seuil_temperature_interieure/value", "text": "Chaud en {name} : {value} °C", "icon": "thermometer" },
+    { "id": { "id": "z2m:0x…", "name": "Ficus" }, "point": "soil_moisture",
+      "below": "z2m:0x…/soil_warning", "text": "{name} à arroser ({value} %)", "icon": "sprout", "tone": "cool" }
+  ]
+}
+```
+
+| Clé | Valeurs | Par défaut |
+|---|---|---|
+| `id` | un appareil, une liste d'appareils (chacun un id, ou `{ "id", "name" }` pour un nom plus court), ou `"*"` pour tous les appareils qui ont ce point | obligatoire |
+| `point` | le point lu (`contact`, `on`, `temperature`…) | obligatoire |
+| `is`, `above`, `below` | une seule condition : égal à, au-dessus de, en dessous de ; `above` et `below` prennent un nombre ou `"<appareil>/<point>"` pour suivre une aide ou le seuil du capteur | obligatoire |
+| `group` | `true` : une seule pastille pour tous les appareils concernés (`{names}`, `{count}`) ; sinon une par appareil (`{name}`, `{value}`) | `false` |
+| `text` | le texte de la pastille | le nom de l'appareil |
+| `icon` | une icône du tableau de bord (`door-open`, `sun`, `thermometer`, `humidity`, `sprout`, `shutter`, `moon`…) | `alert` |
+| `tone` | `warm`, `cool` ou `alert` | `warm` |
+| `href` | la page ouverte d'un toucher sur l'Accueil (`#/pieces`…) | aucune |
+| `battery_warning` | la pastille des piles parle dès ce pourcentage, plutôt qu'à 15 % ou quand le capteur se dit faible (jamais pour un téléphone) | aucun |
+
+Un appareil injoignable, ou qui n'a encore rien dit, ne déclenche rien.
 
 ## Ce qui n'y est pas
 

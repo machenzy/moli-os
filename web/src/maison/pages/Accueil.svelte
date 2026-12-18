@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import AppVersion from '../ui/AppVersion.svelte';
+  import { alertNotices, alertRules, batteryBelow } from '../lib/alerts.js';
   import { home, hub, value, device, hidden, isOn, clock, greeting, longDate, num, relative, lastSeen, roomList, lampsOf, nameOf, doorOpen, dangers, lowBattery, deviceKind, alarmDevices, act, pending, roomOf, protectedRoom } from '../lib/home.svelte.js';
   import { isPrinter, phase } from '../lib/printers.js';
   import { heatsOnly } from '../lib/radiator.js';
@@ -137,6 +138,8 @@
       if (!d) continue;
       if (doorOpen(door.id) === true) list.push({ tone: 'warm', icon: 'door-open', text: t('maison.accueil.porte_ouverte', { name: door.name }), href: '#/pieces' });
     }
+    // The house's own alerts (home.json `alerts`, lib/alerts.js).
+    list.push(...alertNotices(alertRules(cfg), { value, online: (id) => device(id)?.online, name: (id) => nameOf(id), ids: () => all.filter((d) => !hidden(d.id)).map((d) => d.id) }, (v) => (typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : v)));
     const bell = (cfg.favorites?.cameras ?? [])[0]?.id;
     if (bell && value(bell, 'doorbell') === true) list.push({ tone: 'alert', icon: 'bell', text: t('maison.accueil.sonnette'), href: '#/cameras' });
     if (bell && value(bell, 'person') === true) list.push({ tone: 'warm', icon: 'account', text: t('maison.accueil.quelquun'), href: '#/cameras' });
@@ -163,7 +166,7 @@
     }
     // A dead battery takes its sensor offline: count it all the same. Not
     // a device the house has put away (lost, replaced): nobody will change it.
-    const flat = all.filter((d) => !hidden(d.id) && lowBattery(d.id));
+    const flat = all.filter((d) => !hidden(d.id) && (lowBattery(d.id) || batteryBelow(d.points, value(d.id, 'battery_percentage') ?? value(d.id, 'battery'), cfg.battery_warning)));
     if (flat.length) {
       const text =
         flat.length <= 3
