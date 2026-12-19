@@ -53,7 +53,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `alerts` | les pastilles d'alerte de l'Accueil (porte, fumée, piles…) | `true` |
 | `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |
 | `cards[].size` | `small` (une colonne), `wide` (toute la ligne), `tall` (deux lignes), `large` (les deux) | `wide` pour les grandes cartes de l'Accueil, sinon `small` |
-| `announcements` | le dernier message de Moli à toute la maison, en bas | `false` |
+| `announcements` | le dernier message de Moli à toute la maison, ou la dernière phrase dite à voix haute par une enceinte, en bas, pendant 10 minutes | `false` |
 | `slideshow.enabled` | diaporama à gauche | `false` |
 | `slideshow.title` | titre affiché sur les photos, vide pour aucun | vide |
 | `slideshow.mode` | `single` (une photo à la fois) ou `mosaic` (une à trois photos composées) | `mosaic` |
@@ -61,6 +61,10 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `slideshow.shuffle` | ordre aléatoire | `false` |
 | `slideshow.size` | part de la largeur : `small` (40 %), `medium` (50 %), `large` (60 %) | `large` |
 | `slideshow.source` | adresse d'un service photos sur le réseau de la maison, qui sert `photos.json` (`{ "photos": ["/a.jpg", …] }`) avec l'en-tête CORS ; sinon celle donnée à l'écran par `&photos=` | aucune |
+
+Les cartes prennent la hauteur qui reste sous l'en-tête et les alertes, au-dessus des
+annonces : un affichage ne défile pas. Une caméra montre son image entière dans la
+hauteur que lui donnent les autres cartes de sa ligne.
 
 Le nom d'un affichage : lettres, chiffres, `_` et `-`. `#/affichage` sans nom
 ouvre le premier par ordre alphabétique.

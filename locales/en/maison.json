@@ -583,5 +583,6 @@
   "maison.affichage.photos_aucune": "No photos yet.",
   "maison.affichage.introuvable": "No display “{name}”",
   "maison.affichage.aide": "A display is described in home.json, under `displays` (see docs/affichage.md).",
-  "maison.affichage.connus": "The house’s displays: {names}"
+  "maison.affichage.connus": "The house’s displays: {names}",
+  "maison.affichage.annonce_sur": "Announcement on {name}"
 }

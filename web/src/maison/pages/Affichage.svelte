@@ -1,7 +1,7 @@
 <script>
-  import { home, hub, readPref } from '../lib/home.svelte.js';
+  import { home, hub, readPref, nameOf } from '../lib/home.svelte.js';
   import { accueilCard } from '../lib/accueil-cards.js';
-  import { displayName, displayNames, displayOf, SLIDE_SIZES, zoomFor } from '../lib/affichage.js';
+  import { displayName, displayNames, displayOf, lastSpoken, SLIDE_SIZES, zoomFor } from '../lib/affichage.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
   import Accueil from './Accueil.svelte';
   import Diaporama from '../ui/Diaporama.svelte';
@@ -19,11 +19,16 @@
   const slides = $derived(shown?.slideshow);
   const source = $derived(slides?.source || readPref('maison-photos', ''));
 
-  // Moli's last word to the whole house, for ten minutes (as on the wall).
+  // Moli's last word to the whole house, for ten minutes (as on the wall):
+  // a notice, or a sentence a speaker says aloud (its `speaking` point).
   let said = $state(null);
   $effect(() => {
     const n = hub.notices.find((x) => x.to == null && typeof x.message === 'string');
-    if (n && n.ts !== said?.ts) said = n;
+    if (n && n.ts > (said?.ts ?? 0)) said = n;
+  });
+  $effect(() => {
+    const spoken = lastSpoken(hub.devices, said?.ts ?? 0);
+    if (spoken) said = { ...spoken, title: t('maison.affichage.annonce_sur', { name: nameOf(spoken.id) }) };
   });
   const fresh = $derived(said && home.now - said.ts < 10 * 60_000 ? said : null);
   let width = $state(typeof window === 'undefined' ? 1920 : window.innerWidth);
@@ -168,6 +173,54 @@
   .house :global(.grid .block[data-size='tall']),
   .house :global(.grid .block[data-size='large']) {
     grid-row: span 2;
+  }
+
+  /* The cards take the height that is left, never more: a row gives way
+     (the house's header, alerts and announcements stay whole), and a
+     camera shows its whole picture in the room its row is given. */
+  .house :global(.accueil) {
+    height: 100%;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .house :global(.grid.only) {
+    min-height: 0;
+    grid-auto-rows: minmax(0, auto);
+    align-items: stretch;
+  }
+  .house :global(.grid.only .block) {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .house :global(.grid.only .block > *) {
+    flex: 1;
+    min-height: 0;
+  }
+  .house :global(.grid.only .custom) {
+    display: flex;
+    flex-direction: column;
+  }
+  .house :global(.grid.only .custom .row:has(.cam)) {
+    flex: 1;
+    min-height: 0;
+  }
+  /* The picture asks for no height of its own: its row's other cards set it. */
+  .house :global(.grid.only .custom .cam) {
+    position: relative;
+    height: 100%;
+    min-height: 160px;
+  }
+  .house :global(.grid.only .custom figure.cam) {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+  }
+  .house :global(.grid.only .custom .frame) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .house :global(.grid.only .custom .frame img) {
+    object-fit: contain;
   }
 
   .announce {

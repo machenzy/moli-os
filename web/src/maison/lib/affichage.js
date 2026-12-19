@@ -125,3 +125,15 @@ export const photosPerRound = (mode, round, available) =>
  *  drawn as if it were 1920 px wide (a TV that says 960 px: 0.5). */
 export const zoomFor = (scale, width) =>
   scale === 'auto' ? (Number.isFinite(width) && width > 0 ? Math.round((width / 1920) * 100) / 100 : 1) : scale;
+
+/** The newest sentence a speaker is saying aloud (its `speaking` point),
+ *  newer than `after` (ms): `{ id, message, ts }`, or null. */
+export function lastSpoken(devices, after = 0) {
+  let best = null;
+  for (const d of Object.values(devices ?? {})) {
+    const p = d?.state?.speaking;
+    if (typeof p?.value !== 'string' || !p.value.trim() || !(p.ts > after) || (best && p.ts <= best.ts)) continue;
+    best = { id: d.id, message: p.value.trim(), ts: p.ts };
+  }
+  return best;
+}

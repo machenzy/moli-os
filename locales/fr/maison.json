@@ -583,5 +583,6 @@
   "maison.affichage.photos_aucune": "Aucune photo pour l’instant.",
   "maison.affichage.introuvable": "Aucun affichage « {name} »",
   "maison.affichage.aide": "Un affichage se décrit dans home.json, section `displays` (voir docs/affichage.md).",
-  "maison.affichage.connus": "Affichages de la maison : {names}"
+  "maison.affichage.connus": "Affichages de la maison : {names}",
+  "maison.affichage.annonce_sur": "Annonce sur {name}"
 }
