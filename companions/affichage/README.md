@@ -41,6 +41,13 @@ Sur son PC : Java 17, Android SDK 34, Gradle 8.10.2, puis `gradle :app:assembleD
 (ou `:app:assembleRelease` avec les variables `AFFICHAGE_KEYSTORE`,
 `AFFICHAGE_KEYSTORE_PASSWORD`, `AFFICHAGE_KEY_ALIAS`, `AFFICHAGE_KEY_PASSWORD`).
 
+Un APK debug de la CI change de clé à chaque compilation : pour passer d'un APK à
+un autre, il faut désinstaller d'abord (`adb uninstall org.moli.affichage`), ce qui
+efface le réglage. L'APK signé garde toujours la même clé : ses mises à jour
+s'installent par-dessus (`adb install -r app-release.apk`) et le réglage reste.
+Gardez une copie de la clé et de son mot de passe hors de ce PC : sans elle, une
+nouvelle version ne s'installe plus par-dessus.
+
 ## Installer et régler
 
 ```sh
