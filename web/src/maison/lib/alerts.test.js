@@ -14,6 +14,7 @@ const state = {
   'z2m:cuisine': { temperature: 24.1 },
   'z2m:salle': { temperature: 20.8 },
   'z2m:ficus': { soil_moisture: 30, soil_warning: 40 },
+  'valetudo:robot': { fault: true, detail: 'Roue bloquée' },
 };
 const read = {
   value: (id, k) => state[id]?.[k] ?? null,
@@ -80,4 +81,9 @@ test('the battery warning level', () => {
   assert.equal(batteryBelow([], 22, undefined), false);
   assert.equal(batteryBelow([], null, 25), false);
   assert.equal(batteryBelow([{ key: 'charging' }], 10, 25), false);
+});
+
+test('a notice reads another point of its device by its key', () => {
+  const rules = alertRules({ alerts: [{ id: { id: 'valetudo:robot', name: 'Robot' }, point: 'fault', is: true, text: '{name} : {detail} {inconnu}' }] });
+  assert.deepEqual(alertNotices(rules, read).map((n) => n.text), ['Robot : Roue bloquée {inconnu}']);
 });

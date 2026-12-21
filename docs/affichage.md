@@ -100,7 +100,7 @@ Une alerte se montre tant que sa condition tient, puis s'efface.
 | `id` | un appareil, une liste d'appareils (chacun un id, ou `{ "id", "name" }` pour un nom plus court), ou `"*"` pour tous les appareils qui ont ce point | obligatoire |
 | `point` | le point lu (`contact`, `on`, `temperature`…) | obligatoire |
 | `is`, `above`, `below` | une seule condition : égal à, au-dessus de, en dessous de ; `above` et `below` prennent un nombre ou `"<appareil>/<point>"` pour suivre une aide ou le seuil du capteur | obligatoire |
-| `group` | `true` : une seule pastille pour tous les appareils concernés (`{names}`, `{count}`) ; sinon une par appareil (`{name}`, `{value}`) | `false` |
+| `group` | `true` : une seule pastille pour tous les appareils concernés (`{names}`, `{count}`) ; sinon une par appareil (`{name}`, `{value}`, et tout autre point du même appareil par sa clé, comme `{detail}`) | `false` |
 | `text` | le texte de la pastille | le nom de l'appareil |
 | `icon` | une icône du tableau de bord (`door-open`, `sun`, `thermometer`, `humidity`, `sprout`, `shutter`, `moon`…) | `alert` |
 | `tone` | `warm`, `cool` ou `alert` | `warm` |
