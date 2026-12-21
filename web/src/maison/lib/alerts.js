@@ -9,8 +9,9 @@
 // a shorter name), or `"*"` for every device that has the point. One condition:
 // `is` (equal), `above` or `below` (a number, or `"<device>/<point>"` to follow
 // a helper or the sensor's own threshold). Without `group`, one line per device
-// that matches, its `text` reading `{name}` and `{value}`; with `group: true`, a
-// single line for all of them, reading `{names}` and `{count}`.
+// that matches, its `text` reading `{name}`, `{value}` and any other point of
+// the same device by its key (`{detail}`); with `group: true`, a single line
+// for all of them, reading `{names}` and `{count}`.
 
 const TONES = new Set(['warm', 'cool', 'alert']);
 
@@ -55,7 +56,11 @@ function followed(limit, read) {
 }
 
 const number = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => (values[k] === undefined || values[k] === null ? all : String(values[k])));
+const fill = (text, values, other = () => null) =>
+  text.replace(/\{(\w+)\}/g, (all, k) => {
+    const v = values[k] !== undefined ? values[k] : other(k);
+    return v === undefined || v === null ? all : String(v);
+  });
 
 /** Holds now? An unreachable device, or one with no report, says nothing. */
 function holds(rule, id, read) {
@@ -80,7 +85,10 @@ export function alertNotices(rules, read, format = number) {
     if (rule.group) {
       out.push({ ...base, text: fill(rule.text, { names: hits.map((h) => h.name).join(', '), count: hits.length }) });
     } else {
-      for (const h of hits) out.push({ ...base, text: fill(rule.text, { name: h.name, value: format(read.value(h.id, rule.point)) }) });
+      for (const h of hits) {
+        const values = { name: h.name, value: format(read.value(h.id, rule.point)) };
+        out.push({ ...base, text: fill(rule.text, values, (k) => format(read.value(h.id, k))) });
+      }
     }
   }
   return out;
