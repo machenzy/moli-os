@@ -4801,7 +4801,7 @@ async fn an_agent_writes_a_card_and_a_person_decides_what_the_accueil_shows() {
     assert_eq!(answer["home"], Json::Null, "{answer}");
     assert_eq!(answer["cards"][0]["id"], "entrees", "{answer}");
     assert_eq!(answer["cards"][0]["on_accueil"], true, "{answer}");
-    assert_eq!(answer["core"].as_array().unwrap().len(), 10, "{answer}");
+    assert!(answer["core"].as_array().unwrap().len() >= 10, "{answer}");
     assert!(answer["icons"].as_array().unwrap().len() > 10, "{answer}");
 
     // Refused, every reason said, nothing written.

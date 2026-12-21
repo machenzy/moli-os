@@ -241,6 +241,20 @@ fn device_routes() -> Router<Hub> {
         )
 }
 
+/// One of the house's cards deleted, or kept when an agent asked that it
+/// be deleted (`delete_card`, #343): a person's decision.
+fn custom_card_routes(humans: &Arc<session::Sessions>) -> Router<Hub> {
+    Router::new()
+        .route(
+            "/api/home/custom/{id}",
+            human_only(delete(home_edit::delete_card), humans),
+        )
+        .route(
+            "/api/home/custom/{id}/keep",
+            human_only(post(home_edit::keep_card), humans),
+        )
+}
+
 /// The house's plan, its phones, its machines, the sky over it, its
 /// calendars.
 fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hub> {
@@ -257,16 +271,7 @@ fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hu
             human_only(post(home_edit::add).delete(home_edit::remove), humans),
         )
         .route("/api/home/cards", human_only(put(home_edit::put), humans))
-        // One of the house's cards deleted, or kept when an agent asked
-        // that it be deleted (`delete_card`): a person's decision.
-        .route(
-            "/api/home/custom/{id}",
-            human_only(delete(home_edit::delete_card), humans),
-        )
-        .route(
-            "/api/home/custom/{id}/keep",
-            human_only(post(home_edit::keep_card), humans),
-        )
+        .merge(custom_card_routes(humans))
         .merge(weather::routes(options.weather.clone()))
         .merge(pantry::routes(options.pantry.clone(), humans))
         // The family's chores, routines, meals, countdowns and own events.
