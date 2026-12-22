@@ -540,6 +540,16 @@ impl Assistant {
             Ok(d) => d,
             Err(e) => return json!({ "error": e.to_string() }),
         };
+        // An appointment taken for an automation has a time and nothing to do:
+        // no empty draft to approve, the model is sent to the calendar.
+        if !draft.graph.acts() {
+            let why = if self.calendar().is_some() {
+                moli_i18n::tr!("assistant.auto.no_action_event")
+            } else {
+                moli_i18n::tr!("assistant.auto.no_action")
+            };
+            return json!({ "error": why });
+        }
         let a = Automation {
             id: String::new(),
             name: draft.name,
