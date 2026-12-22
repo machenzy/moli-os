@@ -293,6 +293,14 @@ attente au plus, la même proposée deux fois ne change rien, une date passée, 
 - Le nom d'un événement peut venir de n'importe qui (une invitation) : le modèle est prévenu que c'est
   une donnée, et une fois le calendrier lu, plus aucun outil du tour n'envoie quoi que ce soit hors de la
   maison (`LEAVES` : recherche web, agent extérieur).
+- « Ajoute », « mets », « note », « planifie » un événement, un jour donné : la consigne demande
+  `propose_event` tout de suite, avec le nom tel qu'il est dit (« Docteur » suffit), sans relire le
+  calendrier ni réclamer un nom plus complet ou une heure de fin. Le tableau de bord ne renvoie que les
+  mots de la conversation : la réponse à une question complète ce qui a déjà été dit.
+- **Garde-fou** : un rendez-vous pris pour un automatisme donnerait un brouillon sans aucune action. Un
+  brouillon qui ne commande rien et n'envoie aucun message n'est jamais enregistré (`Graph::acts`,
+  outil `automation`) ; le modèle reçoit la raison et, si la maison a un calendrier, est renvoyé vers
+  `propose_event`.
 - **Le modèle maison** ne lit pas le calendrier et ne propose pas d'événement : ses outils sont ceux de son contrat (`moli-v4`),
   figés.
 

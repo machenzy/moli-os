@@ -397,4 +397,81 @@ pub(crate) mod tests {
             json!([{ "function": { "name": "set" } }])
         );
     }
+
+    /// Moli, its calendar and its automations; the builder's draft is `nodes`
+    /// (a trigger alone does nothing).
+    async fn drafted(
+        calendar: Option<Arc<FakeCalendar>>,
+        nodes: Json,
+        then: Vec<String>,
+    ) -> (crate::Reply, usize, Vec<String>) {
+        let edges = match nodes.as_array().map(Vec::len) {
+            Some(2) => json!([{ "from": "t1", "port": "out", "to": "a1" }]),
+            _ => json!([]),
+        };
+        let graph = json!({ "name": "Rendez-vous docteur", "mode": "single", "note": null,
+            "nodes": nodes, "edges": edges });
+        let mut answers = vec![
+            calls(
+                "automation",
+                &json!({ "request": "Rendez-vous docteur mercredi à 10 h" }),
+            ),
+            says(&graph.to_string()),
+        ];
+        answers.extend(then);
+        let (moli, asked) = moli_with(calendar, answers).await;
+        let hub = moli_runtime::Hub::new(moli_runtime::HubOptions::default()).unwrap();
+        let (autos, _engine) = moli_automation::Automations::start(
+            &hub,
+            moli_automation::Config::default(),
+            None,
+            tokio_util::sync::CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        moli.set_automations(autos.clone());
+        // The dashboard sends the words of the conversation, not its tools.
+        let turn = serde_json::from_value(json!({ "messages": [
+            { "role": "user", "content": "Ajoute l'évènement Docteur pour demain à 10H" },
+            { "role": "assistant", "content": "Quel est le nom complet ?" },
+            { "role": "user", "content": "Rendez-vous docteur" },
+        ] }))
+        .unwrap();
+        let reply = moli.turn(turn).await.unwrap();
+        let asked = asked.lock().unwrap().clone();
+        (reply, autos.list().len(), asked)
+    }
+
+    /// An appointment taken for an automation: the draft would do nothing,
+    /// so none is kept, and the model is sent to the calendar.
+    #[tokio::test]
+    async fn an_automation_that_does_nothing_is_not_kept_and_leads_to_the_calendar() {
+        let alone = json!([{ "id": "t1", "type": "at_time", "at": "10:00", "days": [3] }]);
+        let calendar = Arc::new(FakeCalendar::default());
+        let event = json!({ "name": "Docteur", "day": "2099-12-23", "start": "10:00" });
+        let (reply, kept, asked) = drafted(
+            Some(calendar.clone()),
+            alone.clone(),
+            vec![calls("propose_event", &event), says("C'est proposé.")],
+        )
+        .await;
+        assert_eq!(kept, 0);
+        assert_eq!(reply.cards, [json!({ "kind": "event", "id": "e1" })]);
+        assert_eq!(calendar.kept.lock().unwrap()[0].0.name, "Docteur");
+        assert!(asked[2].contains("appelle `propose_event` maintenant"));
+
+        // Without a calendar, nothing is kept either and no tool is named.
+        let (reply, kept, asked) = drafted(None, alone, vec![says("Je ne peux pas.")]).await;
+        assert_eq!(kept, 0);
+        assert!(reply.cards.is_empty(), "{:?}", reply.cards);
+        assert!(asked[2].contains("cette automatisation ne ferait rien"));
+        assert!(!asked[2].contains("propose_event"));
+
+        // One that says something is kept as before.
+        let notify = json!([{ "id": "t1", "type": "at_time", "at": "10:00" },
+            { "id": "a1", "type": "notify", "message": "Docteur", "channels": ["maison"] }]);
+        let (reply, kept, _) = drafted(None, notify, vec![says("Brouillon prêt.")]).await;
+        assert_eq!(kept, 1);
+        assert_eq!(reply.cards.len(), 1);
+    }
 }
