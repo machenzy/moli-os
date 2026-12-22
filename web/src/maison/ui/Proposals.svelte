@@ -58,8 +58,10 @@
           <small>{t('famille.proposition.par', { qui: p.by })}{#if p.reason}{' · '}{p.reason}{/if}</small>
         </div>
         {#if hub.session?.human}
-          <button disabled={busy} onclick={() => decide(addProposal, p.event.id)} aria-label={t('famille.proposition.ajouter_nom', { nom: p.event.name })}>{t('famille.proposition.ajouter')}</button>
-          <button disabled={busy} onclick={() => decide(refuseProposal, p.event.id)} aria-label={t('famille.proposition.refuser_nom', { nom: p.event.name })}>{t('famille.proposition.refuser')}</button>
+          <div class="choices">
+            <button disabled={busy} onclick={() => decide(addProposal, p.event.id)} aria-label={t('famille.proposition.ajouter_nom', { nom: p.event.name })}>{t('famille.proposition.ajouter')}</button>
+            <button disabled={busy} onclick={() => decide(refuseProposal, p.event.id)} aria-label={t('famille.proposition.refuser_nom', { nom: p.event.name })}>{t('famille.proposition.refuser')}</button>
+          </div>
         {/if}
       </div>
     {/each}
@@ -95,6 +97,12 @@
     min-width: 0;
     line-height: 1.35;
     overflow-wrap: anywhere;
+  }
+
+  /* Side by side always: in a narrow bubble, both go under the text. */
+  .choices {
+    display: flex;
+    gap: 8px;
   }
 
   small {
