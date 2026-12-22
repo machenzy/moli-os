@@ -219,6 +219,8 @@ numérotés `d1…dN` et leurs points) et les 25 outils du contrat (`tools/model
      l'avoir lu est interdit ; un mouvement n'est jamais un coup de sonnette).
    - `automation(request)` : crée un **brouillon** d'automatisme et montre une carte
      « Valider ».
+   - `propose_event(name, day, …)` : **propose** un événement pour le calendrier de la famille
+     (voir « Le calendrier de la famille », plus bas).
 3. Filets de sécurité, tous testés (`lib.rs`) : cartes évidentes ajoutées si le modèle n'en
    montre aucune (conso, météo, caméras) ; **appel d'outil écrit en clair supprimé**
    (`show({…})`, `show [ … ]`) ; réponse répétée dite une fois ; relances (« tu veux… ? ») et
@@ -263,6 +265,25 @@ modèle maison garde son schéma et son traitement déterministe existants.
 
 Les analyses peuvent prendre deux ou trois phrases. Les ordres simples gardent
 une confirmation courte.
+
+### Le calendrier de la famille (`calendar.rs`)
+
+« Propose le dentiste jeudi de 10 h à 11 h » : le chat général appelle `propose_event`. **Rien n'est
+écrit au calendrier** : la proposition va dans le carnet de la famille (`famille.json` › `proposals`),
+comme celle d'un agent (`propose_calendar_event`, [api.md](api.md)), avec les mêmes règles : 20 en
+attente au plus, la même proposée deux fois ne change rien, une date passée, à plus de deux ans ou mal
+écrite est refusée avec la raison, le journal ne dit ni le nom ni le jour.
+
+- La réponse porte une carte `event` (`{kind: "event", id}`) : « Ajouter » et « Refuser », sur les
+  routes **humain** de la proposition ; sans le code de la maison, la carte n'a pas de bouton. La même
+  proposition est en tête des pages Calendrier et Famille. `show` ne sait pas montrer cette carte :
+  seul l'outil la pose.
+- À la voix, un boîtier propose aussi : la proposition n'expire pas, elle se valide plus tard, sur un
+  écran.
+- L'outil et sa consigne ne sont donnés au modèle que si la maison a un carnet (jamais dans une maison
+  démo), et plus après la lecture des mots de l'agent extérieur (`ACTS`).
+- **Le modèle maison** ne propose pas d'événement : ses outils sont ceux de son contrat (`moli-v4`),
+  figés.
 
 ## Créer un automatisme (`auto.rs`)
 

@@ -8,6 +8,7 @@
   import Remote from '../ui/Remote.svelte';
   import CameraTile from '../ui/CameraTile.svelte';
   import AutomationCard from './AutomationCard.svelte';
+  import EventCard from './EventCard.svelte';
   import CustomCard from '../ui/CustomCard.svelte';
   import { customCard, homeList } from '../lib/home-cards.js';
   import { placeCard } from '../lib/home.svelte.js';
@@ -70,6 +71,8 @@
         {/if}
       {:else if card.kind === 'automation'}
         <AutomationCard id={card.id} />
+      {:else if card.kind === 'event'}
+        <EventCard id={card.id} />
       {:else if card.kind === 'history'}
         <HistoryCard point={card.point} hours={card.hours ?? 24} title={card.title} />
       {/if}

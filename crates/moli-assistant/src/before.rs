@@ -17,8 +17,13 @@ use crate::import::HaAutomation;
 /// never an order; an app opens on the TV by its name; 11 Oct.: music
 /// plays on a speaker of the room, by a search; 22 Oct.: the automation
 /// builder knows when a sensor stops reporting; 2 Nov.: a value read from
-/// another point, a household setting).
-const REWORDED: [(&str, &str); 9] = [
+/// another point, a household setting; 22 Dec.: an « événement » is the
+/// calendar's, not what starts an automation).
+const REWORDED: [(&str, &str); 10] = [
+    (
+        "pour toute demande qui se répète ou dépend d'un événement (",
+        "pour toute demande qui se répète ou qui doit partir toute seule quand quelque chose arrive (",
+    ),
     (
         "sun (is day|night)",
         "sun (is day|night) ; stale (point, for_s entier de 1 à 86400 secondes, jamais null)\nLa règle stale est vraie si aucun relevé n'a jamais été reçu ou si le dernier date d'au moins for_s secondes. Une valeur identique fraîchement reçue remet le délai à zéro. Dans les autres règles, for_s = null. Pour surveiller ce silence périodiquement : every → if stale.",

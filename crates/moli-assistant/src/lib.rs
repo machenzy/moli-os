@@ -14,6 +14,7 @@
 #![recursion_limit = "256"]
 
 mod auto;
+mod calendar;
 mod contract;
 mod correct;
 mod corrections;
@@ -43,6 +44,7 @@ mod tier;
 mod voice;
 
 pub use auto::Draft;
+pub use calendar::{Calendar, EventDraft, EventProposed};
 pub use contract::{TOOLS_JSON as MODEL_TOOLS_JSON, render_prompt as render_model_prompt};
 pub use correct::{Corrected, CorrectionError};
 pub use directory::{Directory, Done as DirectoryDone};
@@ -291,6 +293,7 @@ const ACTS: &[&str] = &[
     "set",
     "ambiance",
     "automation",
+    "propose_event",
     "web_search",
     "delegate",
     "delegation_steer",
@@ -364,6 +367,8 @@ struct Inner {
     /// Who finds a town by its name, and who keeps the household's people.
     places: std::sync::RwLock<std::sync::Arc<dyn Places>>,
     directory: std::sync::RwLock<Option<std::sync::Arc<dyn Directory>>>,
+    /// The family's calendar, where the house has one.
+    calendar: std::sync::RwLock<Option<std::sync::Arc<dyn Calendar>>>,
     /// When the model last made the weather forget what it kept (a floor: see `refresh_weather`).
     weather_refreshed: Mutex<Option<Instant>>,
     /// Orders and reminders for later (in memory: a restart forgets them).
@@ -626,6 +631,7 @@ impl Assistant {
             location: std::sync::RwLock::new(location),
             places: std::sync::RwLock::new(std::sync::Arc::new(OpenMeteoPlaces)),
             directory: std::sync::RwLock::new(None),
+            calendar: std::sync::RwLock::new(None),
             weather_refreshed: Mutex::new(None),
             planned: std::sync::Mutex::default(),
             rules: std::sync::RwLock::new(rules),
@@ -667,6 +673,15 @@ impl Assistant {
             .directory
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(directory);
+    }
+
+    /// The family's calendar, for « propose le dentiste jeudi à 10 h ».
+    pub fn set_calendar(&self, calendar: Arc<dyn Calendar>) {
+        *self
+            .0
+            .calendar
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(calendar);
     }
 
     /// Where the house is, when known (latitude, longitude).
@@ -1298,6 +1313,7 @@ impl Assistant {
         let mut messages = vec![json!({ "role": "system", "content": with_voice(
                 self.system_prompt(layout, page, &power)
                     + &self.web_line()
+                    + &self.calendar_line()
                     + &moli_i18n::tr!("assistant.mascot.instructions"),
                 turn.spoken,
             ) })];
@@ -1705,6 +1721,9 @@ impl Assistant {
             if self.searches() {
                 list.push(search_tool());
             }
+            if self.calendar().is_some() {
+                list.push(calendar::propose_tool());
+            }
             if self.0.hermes.is_some() {
                 list.extend(delegation_tools());
             }
@@ -1735,6 +1754,7 @@ impl Assistant {
             "forecast" => self.forecast(args).await,
             "web_search" => self.web_search(args, run).await,
             "automation" => self.automation_tool(args, run).await,
+            "propose_event" => self.propose_event(args, run).await,
             "delegate" => self.delegate(args, run).await,
             "delegation_status" => self.delegation_status(run).await,
             "delegation_steer" => self.delegation_steer(args, run).await,
@@ -2352,7 +2372,7 @@ fn valid_turn_id(id: &str) -> Result<(), AssistantError> {
 /// is itself the answer (an order, a card, the end of the conversation).
 fn waiting_words(tool: &str) -> Option<String> {
     let key = match tool {
-        "show" | "set" | "ambiance" | "end_conversation" | "delegation_steer"
+        "show" | "set" | "ambiance" | "end_conversation" | "propose_event" | "delegation_steer"
         | "delegation_stop" => return None,
         "web_search" => "assistant.voice.wait.web_search",
         "forecast" => "assistant.voice.wait.forecast",
@@ -3019,6 +3039,14 @@ fn english_date(now: &jiff::Zoned) -> String {
         now.hour(),
         now.minute()
     )
+}
+
+/// A date without its hour, in the house's language: « mercredi 23 décembre 2026 ».
+fn day_of(date: &jiff::Zoned) -> String {
+    let whole = house_date(date);
+    whole
+        .rsplit_once(", ")
+        .map_or(whole.clone(), |(day, _)| day.to_owned())
 }
 
 /// The recap's day: « samedi 10 octobre » in French, the date otherwise.
@@ -4313,7 +4341,13 @@ mod tests {
                 .contains(&waiting_words("get_device").unwrap())
         );
         // An order or the end of the conversation is its own answer.
-        for tool in ["set", "show", "ambiance", "end_conversation"] {
+        for tool in [
+            "set",
+            "show",
+            "ambiance",
+            "end_conversation",
+            "propose_event",
+        ] {
             assert_eq!(waiting_words(tool), None, "{tool}");
         }
     }
@@ -5000,6 +5034,7 @@ mod tests {
         for (file, source) in [
             ("lib.rs", include_str!("lib.rs")),
             ("auto.rs", include_str!("auto.rs")),
+            ("calendar.rs", include_str!("calendar.rs")),
             ("door.rs", include_str!("door.rs")),
             ("house.rs", include_str!("house.rs")),
             ("house_model.rs", include_str!("house_model.rs")),
