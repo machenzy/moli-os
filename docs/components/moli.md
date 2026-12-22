@@ -297,6 +297,10 @@ attente au plus, la même proposée deux fois ne change rien, une date passée, 
   `propose_event` tout de suite, avec le nom tel qu'il est dit (« Docteur » suffit), sans relire le
   calendrier ni réclamer un nom plus complet ou une heure de fin. Le tableau de bord ne renvoie que les
   mots de la conversation : la réponse à une question complète ce qui a déjà été dit.
+- **Le jour vient de la personne** : l'outil demande aussi les mots qui l'ont dit (`day_said`) ; s'ils
+  ne sont pas dans la conversation, rien n'est proposé et le modèle demande le jour (« Propose le
+  dentiste » : un petit modèle choisissait aujourd'hui).
+- « Rappelle-moi demain… » reste un automatisme : le calendrier ne prévient personne.
 - **Garde-fou** : un rendez-vous pris pour un automatisme donnerait un brouillon sans aucune action. Un
   brouillon qui ne commande rien et n'envoie aucun message n'est jamais enregistré (`Graph::acts`,
   outil `automation`) ; le modèle reçoit la raison et, si la maison a un calendrier, est renvoyé vers

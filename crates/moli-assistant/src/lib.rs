@@ -1330,6 +1330,7 @@ impl Assistant {
             // The agent's words, brought back by the conversation inside a
             // reply of Moli's: still not an order.
             heard_agent: self.relays_agent(&turn.messages),
+            heard: calendar::heard(&turn.messages),
             spoken: turn.spoken,
             meanwhile: turn.meanwhile.clone(),
             ..Run::default()
@@ -2306,6 +2307,8 @@ struct Run {
     heard_agent: bool,
     /// The calendar was read in this turn (`LEAVES`).
     read_calendar: bool,
+    /// Every word of the conversation: a proposed day must come from it.
+    heard: String,
     /// The answer will be heard (`Turn::spoken`).
     spoken: bool,
     /// Where the words to say while a tool works go, until they are said:

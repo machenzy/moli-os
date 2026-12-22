@@ -5284,11 +5284,11 @@ async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
         .to_string();
     let call = model_calls(
         "propose_event",
-        &json!({ "name": "Visite surprise", "day": day, "start": "10:00", "end": "11:00" }),
+        &json!({ "name": "Visite surprise", "day_said": "dans dix jours", "day": day, "start": "10:00", "end": "11:00" }),
     );
     let past = model_calls(
         "propose_event",
-        &json!({ "name": "x", "day": "2020-01-01" }),
+        &json!({ "name": "x", "day_said": "dans dix jours", "day": "2020-01-01" }),
     );
     let (url, asked) = fake_model(vec![
         call.clone(),
@@ -5301,7 +5301,7 @@ async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
     .await;
     let hub = lamp_hub().await;
     let addr = serve(&hub, &house_with_model(&hub, &data, url)).await;
-    let ask = question("Propose la visite");
+    let ask = question("Propose la visite dans dix jours");
     let turn = || request(&addr, "POST", "/api/assistant", Some(&ask));
 
     let (status, reply) = turn().await;
