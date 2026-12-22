@@ -8,8 +8,10 @@
 
   /** The events agents propose (`propose_calendar_event`), at the head of
    *  the calendar and family pages: a person adds or refuses each one. They
-   *  are in no calendar until then. Nothing to decide: nothing shown. */
-  const proposals = $derived(famille.book?.proposals ?? []);
+   *  are in no calendar until then. Nothing to decide: nothing shown.
+   *  `only`: the one of this id (the conversation's card). */
+  let { only = null } = $props();
+  const proposals = $derived((famille.book?.proposals ?? []).filter((p) => only === null || p.event.id === only));
   let busy = $state(false);
   let message = $state('');
 

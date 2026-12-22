@@ -14,7 +14,8 @@
 //!   quiet day for the house (`quiet`); both are left out of the file when
 //!   unused, so a book written before reads and is written the same.
 //!
-//! - proposals: events an agent would add (`propose_calendar_event`), kept
+//! - proposals: events an agent (`propose_calendar_event`) or the house's
+//!   assistant (`propose_event`, assistant_calendar.rs) would add, kept
 //!   beside the events until a person adds or refuses them: they are in no
 //!   calendar and make no quiet day.
 //!
@@ -1231,8 +1232,33 @@ async fn drop_event(
 
 /// The journal's name of an agent's proposal. Neither the event's name nor
 /// its day is journaled: agents read the journal, a remote one too.
-pub(crate) fn proposal_setting(id: &str) -> String {
+fn proposal_setting(id: &str) -> String {
     format!("famille.propositions.{id}")
+}
+
+/// Tells the house of an agent's event just kept: the journal, the open
+/// screens, a notice.
+pub(crate) fn announce(hub: &Hub, origin: Origin, by: &str, event: &Event) {
+    // Neither the event nor the reason: a remote agent reads the journal.
+    hub.record_setting(
+        origin,
+        Some(by.to_owned()),
+        &proposal_setting(&event.id),
+        None,
+        Value::Text(moli_i18n::tr!("serveur.famille.proposition.proposee").into()),
+    );
+    hub.layout_changed();
+    hub.notice(moli_core::Notice {
+        to: None,
+        title: Some(moli_i18n::tr!("serveur.famille.proposition.titre")),
+        message: moli_i18n::tr!(
+            "serveur.famille.proposition.message",
+            qui = by,
+            nom = event.name
+        ),
+        from: Some(by.to_owned()),
+        ts: moli_core::now_ms(),
+    });
 }
 
 /// A person decides on an agent's event: added to the family's calendar as

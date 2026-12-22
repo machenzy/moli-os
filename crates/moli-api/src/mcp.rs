@@ -1701,26 +1701,7 @@ impl MoliMcp {
             }
             Err(why) => return Ok(fail(&format!("event not proposed: {why}"))),
         };
-        // Neither the event nor the reason: a remote agent reads the journal.
-        self.hub.record_setting(
-            Origin::Mcp,
-            Some(by.clone()),
-            &crate::family::proposal_setting(&event.id),
-            None,
-            Value::Text(moli_i18n::tr!("serveur.famille.proposition.proposee").into()),
-        );
-        self.hub.layout_changed();
-        self.hub.notice(moli_core::Notice {
-            to: None,
-            title: Some(moli_i18n::tr!("serveur.famille.proposition.titre")),
-            message: moli_i18n::tr!(
-                "serveur.famille.proposition.message",
-                qui = by,
-                nom = event.name
-            ),
-            from: Some(by),
-            ts: moli_core::now_ms(),
-        });
+        crate::family::announce(&self.hub, Origin::Mcp, &by, &event);
         ok(&json!({
             "ok": true,
             "id": event.id,

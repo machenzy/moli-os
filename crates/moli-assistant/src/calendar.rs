@@ -1,0 +1,286 @@
+//! The family's calendar, as the conversation may touch it: propose an event,
+//! never write one. A person adds it or refuses it (the card under the
+//! answer, the Calendrier and Famille pages). The book lives in the API; it
+//! hands Moli this narrow door.
+
+use serde_json::{Value as Json, json};
+
+use super::{Assistant, MAX_CARDS, Run};
+use crate::directory::Done;
+
+/// An event as the conversation words it; the family's book checks it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EventDraft {
+    pub name: String,
+    /// `YYYY-MM-DD`: its day, or its first one.
+    pub day: String,
+    /// Its last day, included, when it lasts several.
+    pub last: Option<String>,
+    /// `HH:MM`; none: all day long.
+    pub start: Option<String>,
+    pub end: Option<String>,
+    pub location: Option<String>,
+    pub note: Option<String>,
+    /// Whom it is for; none: the family.
+    pub people: Vec<String>,
+}
+
+/// What became of a proposal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventProposed {
+    /// The proposal's id (`famille.json`).
+    pub id: String,
+    /// The same event was waiting already: nothing was added.
+    pub already: bool,
+}
+
+pub trait Calendar: Send + Sync + std::fmt::Debug {
+    /// Keeps `event` for a person to decide, on behalf of `by`, or says why not.
+    fn propose<'a>(&'a self, event: EventDraft, by: &'a str) -> Done<'a, EventProposed>;
+}
+
+/// `propose_event`: offered when the house keeps a family calendar.
+pub(crate) fn propose_tool() -> Json {
+    let text = |key: &str| json!({ "type": "string", "description": moli_i18n::tr(key) });
+    json!({
+        "type": "function",
+        "function": {
+            "name": "propose_event",
+            "description": moli_i18n::tr!("assistant.tools.propose_event.description"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": text("assistant.tools.propose_event.name"),
+                    "day": text("assistant.tools.propose_event.day"),
+                    "last": text("assistant.tools.propose_event.last"),
+                    "start": text("assistant.tools.propose_event.start"),
+                    "end": text("assistant.tools.propose_event.end"),
+                    "location": text("assistant.tools.propose_event.location"),
+                    "note": text("assistant.tools.propose_event.note"),
+                    "people": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": moli_i18n::tr!("assistant.tools.propose_event.people")
+                    }
+                },
+                "required": ["name", "day"]
+            }
+        }
+    })
+}
+
+/// The event of a call. Models fill what they do not know with an empty
+/// text: that is nothing said.
+fn draft(args: &Json) -> EventDraft {
+    let text = |key: &str| {
+        args[key]
+            .as_str()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+    };
+    let day = text("day").unwrap_or_default();
+    EventDraft {
+        name: text("name").unwrap_or_default(),
+        // « From the 23rd to the 23rd » is one day, which may have hours.
+        last: text("last").filter(|last| *last != day),
+        day,
+        start: text("start"),
+        end: text("end"),
+        location: text("location"),
+        note: text("note"),
+        people: args["people"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    }
+}
+
+impl Assistant {
+    pub(crate) fn calendar(&self) -> Option<std::sync::Arc<dyn Calendar>> {
+        self.0
+            .calendar
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// What the model is told of the calendar, when there is one.
+    pub(crate) fn calendar_line(&self) -> String {
+        if self.calendar().is_some() {
+            moli_i18n::tr!("assistant.prompt.calendar")
+        } else {
+            String::new()
+        }
+    }
+
+    /// `propose_event`: kept for a person, and shown with its two buttons.
+    pub(crate) async fn propose_event(&self, args: &Json, run: &mut Run) -> Json {
+        let Some(calendar) = self.calendar() else {
+            return json!({ "error": "no family calendar in this house" });
+        };
+        let event = draft(args);
+        // Read back with its weekday: a wrong « jeudi » shows before it is said.
+        let when = event
+            .day
+            .parse::<jiff::civil::Date>()
+            .ok()
+            .and_then(|d| d.to_zoned(self.0.tz.clone()).ok())
+            .map(|d| super::day_of(&d));
+        match calendar.propose(event, &moli_i18n::assistant()).await {
+            Ok(kept) => {
+                let card = json!({ "kind": "event", "id": kept.id });
+                // The buttons come first: a full screen gives up its last card.
+                if !run.cards.contains(&card) {
+                    run.cards.insert(0, card);
+                    run.cards.truncate(MAX_CARDS);
+                }
+                json!({
+                    "status": "proposed",
+                    "in_calendar": false,
+                    "already_proposed": kept.already,
+                    "day": when,
+                    "note": moli_i18n::tr!("assistant.tools.propose_event.waiting"),
+                })
+            }
+            Err(why) => json!({ "status": "refused", "reason": why }),
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::llm::tests::fake_provider;
+    use crate::{ACTS, Config, Turn};
+
+    /// A calendar that keeps what it is asked (`full`: refuses everything).
+    #[derive(Debug, Default)]
+    pub(crate) struct FakeCalendar {
+        pub(crate) kept: Mutex<Vec<(EventDraft, String)>>,
+        pub(crate) full: bool,
+    }
+
+    impl Calendar for FakeCalendar {
+        fn propose<'a>(&'a self, event: EventDraft, by: &'a str) -> Done<'a, EventProposed> {
+            Box::pin(async move {
+                if self.full {
+                    return Err("too many".to_owned());
+                }
+                self.kept.lock().unwrap().push((event, by.to_owned()));
+                Ok(EventProposed {
+                    id: "e1".into(),
+                    already: false,
+                })
+            })
+        }
+    }
+
+    pub(crate) fn calls(name: &str, args: &Json) -> String {
+        json!({ "choices": [{ "message": { "role": "assistant", "content": null, "tool_calls": [
+            { "id": "c1", "type": "function",
+              "function": { "name": name, "arguments": args.to_string() } }] } }] })
+        .to_string()
+    }
+
+    pub(crate) fn says(text: &str) -> String {
+        json!({ "choices": [{ "message": { "role": "assistant", "content": text } }] }).to_string()
+    }
+
+    /// Moli with `calendar`, whose model gives `answers`; what it was sent.
+    pub(crate) async fn moli_with(
+        calendar: Option<Arc<FakeCalendar>>,
+        answers: Vec<String>,
+    ) -> (Assistant, Arc<Mutex<Vec<String>>>) {
+        let (url, asked) = fake_provider(answers).await;
+        let config: Config = serde_json::from_value(json!({ "base_url": url })).unwrap();
+        let hub = moli_runtime::Hub::new(moli_runtime::HubOptions::default()).unwrap();
+        let moli = Assistant::new(hub, None, None, None, config).unwrap();
+        if let Some(calendar) = calendar {
+            moli.set_calendar(calendar);
+        }
+        (moli, asked)
+    }
+
+    pub(crate) fn asks(question: &str, spoken: bool) -> Turn {
+        serde_json::from_value(json!({
+            "spoken": spoken,
+            "messages": [{ "role": "user", "content": question }],
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_event_is_proposed_with_its_card_and_goes_back_to_the_model() {
+        for spoken in [false, true] {
+            let calendar = Arc::new(FakeCalendar::default());
+            let args = json!({ "name": " Dentiste ", "day": "2099-12-24", "last": "2099-12-24",
+                "start": "10:00", "end": "", "location": "", "people": ["Alex", ""] });
+            let (moli, asked) = moli_with(
+                Some(calendar.clone()),
+                vec![calls("propose_event", &args), says("C'est proposé.")],
+            )
+            .await;
+            let reply = moli
+                .turn(asks("Propose le dentiste le 24 à 10 h", spoken))
+                .await
+                .unwrap();
+            assert_eq!(reply.reply, "C'est proposé.");
+            assert_eq!(reply.cards, [json!({ "kind": "event", "id": "e1" })]);
+            let kept = calendar.kept.lock().unwrap().clone();
+            let expected = EventDraft {
+                name: "Dentiste".into(),
+                day: "2099-12-24".into(),
+                start: Some("10:00".into()),
+                people: vec!["Alex".into()],
+                ..EventDraft::default()
+            };
+            assert_eq!(kept, [(expected, moli_i18n::assistant())]);
+            let asked = asked.lock().unwrap().clone();
+            assert!(asked[0].contains(r#""name":"propose_event""#));
+            assert!(asked[1].contains("jeudi 24 décembre 2099"), "{}", asked[1]);
+            assert!(asked[1].contains("in_calendar"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refused_event_shows_no_card_and_says_why_to_the_model() {
+        let calendar = Arc::new(FakeCalendar {
+            full: true,
+            ..FakeCalendar::default()
+        });
+        let (moli, asked) = moli_with(
+            Some(calendar),
+            vec![
+                calls(
+                    "propose_event",
+                    &json!({ "name": "x", "day": "2099-12-24" }),
+                ),
+                says("Trop de propositions attendent."),
+            ],
+        )
+        .await;
+        let reply = moli.turn(asks("Propose x le 24", false)).await.unwrap();
+        assert!(reply.cards.is_empty(), "{:?}", reply.cards);
+        assert!(asked.lock().unwrap()[1].contains("too many"));
+    }
+
+    /// No calendar: neither the tool nor a word of it. After the outside
+    /// agent's words: no proposal either.
+    #[tokio::test]
+    async fn it_is_offered_only_with_a_calendar_and_never_after_an_agents_words() {
+        let (moli, asked) = moli_with(None, vec![says("Bonjour.")]).await;
+        moli.turn(asks("Bonjour", false)).await.unwrap();
+        assert!(!asked.lock().unwrap()[0].contains("propose_event"));
+        let mut run = Run::default();
+        assert!(moli.propose_event(&json!({}), &mut run).await["error"].is_string());
+        assert!(ACTS.contains(&"propose_event"));
+    }
+}
