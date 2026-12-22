@@ -136,6 +136,18 @@ impl Graph {
     pub fn triggers(&self) -> impl Iterator<Item = &Node> {
         self.nodes.iter().filter(|n| n.step.is_trigger())
     }
+
+    /// Whether it does something once started: an order or a message. Waiting
+    /// or writing a text nobody receives is nothing.
+    #[must_use]
+    pub fn acts(&self) -> bool {
+        self.nodes.iter().any(|n| {
+            matches!(
+                n.step,
+                Step::Set { .. } | Step::Toggle { .. } | Step::Notify { .. }
+            )
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
