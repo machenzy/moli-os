@@ -1,5 +1,5 @@
-//! The family's calendar, as the conversation may touch it: propose an event,
-//! never write one. A person adds it or refuses it (the card under the
+//! The family's calendar, as the conversation may touch it: read the days
+//! ahead, propose an event, never write one. A person adds it or refuses it (the card under the
 //! answer, the Calendrier and Famille pages). The book lives in the API; it
 //! hands Moli this narrow door.
 
@@ -37,6 +37,29 @@ pub struct EventProposed {
 pub trait Calendar: Send + Sync + std::fmt::Debug {
     /// Keeps `event` for a person to decide, on behalf of `by`, or says why not.
     fn propose<'a>(&'a self, event: EventDraft, by: &'a str) -> Done<'a, EventProposed>;
+    /// The calendar from `from` (`YYYY-MM-DD`; none: today) for `days` days:
+    /// `{today, from, to, events, holidays, school_holidays, proposals}`,
+    /// only what a conversation needs (it may go to a model outside).
+    fn read<'a>(&'a self, from: Option<&'a str>, days: Option<i64>) -> Done<'a, Json>;
+}
+
+/// `calendar`: the days ahead, offered with `propose_event`.
+pub(crate) fn read_tool() -> Json {
+    json!({
+        "type": "function",
+        "function": {
+            "name": "calendar",
+            "description": moli_i18n::tr!("assistant.tools.calendar.description"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string", "description": moli_i18n::tr!("assistant.tools.calendar.from") },
+                    "days": { "type": "integer", "minimum": 1, "maximum": 62, "description": moli_i18n::tr!("assistant.tools.calendar.days") }
+                },
+                "required": []
+            }
+        }
+    })
 }
 
 /// `propose_event`: offered when the house keeps a family calendar.
@@ -119,6 +142,41 @@ impl Assistant {
         }
     }
 
+    /// `calendar`: what the days asked for hold, each with its weekday (a
+    /// model works one out wrong now and then).
+    pub(crate) async fn read_calendar(&self, args: &Json, run: &mut Run) -> Json {
+        let Some(calendar) = self.calendar() else {
+            return json!({ "error": "no family calendar in this house" });
+        };
+        let from = args["from"].as_str().map(str::trim);
+        let from = from.filter(|f| !f.is_empty());
+        let mut seen = match calendar.read(from, args["days"].as_i64()).await {
+            Ok(seen) => seen,
+            Err(why) => return json!({ "error": why }),
+        };
+        run.read_calendar = true;
+        for (list, key) in [
+            ("events", "start"),
+            ("proposals", "start"),
+            ("holidays", "day"),
+        ] {
+            let lines = seen.get_mut(list).and_then(Json::as_array_mut);
+            for line in lines.into_iter().flatten() {
+                let day = line[key]
+                    .as_str()
+                    .and_then(|t| t.get(..10))
+                    .and_then(|d| d.parse::<jiff::civil::Date>().ok())
+                    .and_then(|d| d.to_zoned(self.0.tz.clone()).ok());
+                if let Some(day) = day {
+                    line["on"] = json!(super::day_of(&day));
+                }
+            }
+        }
+        // Whoever sends an invitation chooses its name.
+        seen["note"] = json!(moli_i18n::tr!("assistant.tools.calendar.data"));
+        seen
+    }
+
     /// `propose_event`: kept for a person, and shown with its two buttons.
     pub(crate) async fn propose_event(&self, args: &Json, run: &mut Run) -> Json {
         let Some(calendar) = self.calendar() else {
@@ -159,13 +217,14 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::llm::tests::fake_provider;
-    use crate::{ACTS, Config, Turn};
+    use crate::{ACTS, Config, LEAVES, Turn, tools_for};
 
     /// A calendar that keeps what it is asked (`full`: refuses everything).
     #[derive(Debug, Default)]
     pub(crate) struct FakeCalendar {
         pub(crate) kept: Mutex<Vec<(EventDraft, String)>>,
         pub(crate) full: bool,
+        pub(crate) read: Mutex<Vec<(Option<String>, Option<i64>)>>,
     }
 
     impl Calendar for FakeCalendar {
@@ -179,6 +238,19 @@ pub(crate) mod tests {
                     id: "e1".into(),
                     already: false,
                 })
+            })
+        }
+
+        fn read<'a>(&'a self, from: Option<&'a str>, days: Option<i64>) -> Done<'a, Json> {
+            Box::pin(async move {
+                self.read
+                    .lock()
+                    .unwrap()
+                    .push((from.map(str::to_owned), days));
+                Ok(
+                    json!({ "events": [{ "name": "Judo", "start": "2099-12-24T10:00" }],
+                    "proposals": [], "holidays": [{ "name": "Noël", "day": "2099-12-25" }] }),
+                )
             })
         }
     }
@@ -282,5 +354,47 @@ pub(crate) mod tests {
         let mut run = Run::default();
         assert!(moli.propose_event(&json!({}), &mut run).await["error"].is_string());
         assert!(ACTS.contains(&"propose_event"));
+    }
+
+    /// The days are read, each with its weekday; from then on nothing is
+    /// sent out of the house in this turn, whatever an event's name asks.
+    #[tokio::test]
+    async fn the_calendar_is_read_and_nothing_leaves_the_house_after() {
+        let calendar = Arc::new(FakeCalendar::default());
+        let (moli, asked) = moli_with(
+            Some(calendar.clone()),
+            vec![
+                calls("calendar", &json!({ "from": "2099-12-24", "days": 2 })),
+                calls("web_search", &json!({ "query": "Judo" })),
+                says("Judo jeudi à 10 h."),
+            ],
+        )
+        .await;
+        let reply = moli
+            .turn(asks("Qu'est-ce qu'on a le 24 ?", false))
+            .await
+            .unwrap();
+        assert_eq!(reply.reply, "Judo jeudi à 10 h.");
+        assert_eq!(
+            *calendar.read.lock().unwrap(),
+            [(Some("2099-12-24".to_owned()), Some(2))]
+        );
+        let asked = asked.lock().unwrap().clone();
+        assert!(asked[0].contains(r#""name":"calendar""#));
+        assert!(asked[1].contains("jeudi 24 décembre 2099"), "{}", asked[1]);
+        assert!(asked[1].contains("vendredi 25 décembre 2099"));
+        assert!(asked[2].contains("web_search is not offered"));
+        assert!(LEAVES.iter().all(|tool| ACTS.contains(tool)));
+        // Taken out of the offer, the house's own tools left in.
+        let offered = json!([{ "function": { "name": "delegate" } },
+            { "function": { "name": "set" } }]);
+        let run = Run {
+            read_calendar: true,
+            ..Run::default()
+        };
+        assert_eq!(
+            tools_for(&offered, &run),
+            json!([{ "function": { "name": "set" } }])
+        );
     }
 }

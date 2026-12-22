@@ -582,12 +582,13 @@ fn open_doors(hub: &Hub, options: &Options, family: &Arc<family::Family>) {
     if let Some(household) = &options.household {
         moli.set_directory(household.directory());
     }
-    // And proposes events in the pages' own book (a demo house
+    // And reads, and proposes events in the pages' own book (a demo house
     // keeps none).
     if !options.demo {
         moli.set_calendar(Arc::new(assistant_calendar::FamilyCalendar {
             hub: hub.clone(),
             family: family.clone(),
+            calendars: options.calendars.clone(),
         }));
     }
 }

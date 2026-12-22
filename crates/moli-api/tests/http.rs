@@ -5338,3 +5338,62 @@ async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
     assert!(!journal.contains("Visite"), "{journal}");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// « Qu'est-ce qu'on a ? »: the model gets the days and the names, never the
+/// notes, the ids, nor who proposed what and why.
+#[tokio::test]
+async fn the_assistant_reads_the_calendar_without_its_notes() {
+    let data = std::env::temp_dir().join(format!("moli-http-chat-read-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let book = json!({
+        "events": [
+            { "id": "ev-secret", "name": "Judo", "day": "2099-03-02", "start": "10:00",
+              "note": "code 1234", "people": ["Alex"], "location": "Gymnase" },
+            { "id": "ev-loin", "name": "Bien plus tard", "day": "2099-06-02" },
+        ],
+        "proposals": [{ "event": { "id": "ev-attend", "name": "Piscine", "day": "2099-03-03" },
+            "by": "agent-bavard", "reason": "raison privée", "at": 1 }],
+    });
+    std::fs::write(data.join("famille.json"), book.to_string()).unwrap();
+    let (url, asked) = fake_model(vec![
+        model_calls("calendar", &json!({ "from": "2099-03-01" })),
+        model_says("Judo lundi à 10 h."),
+        model_calls("calendar", &json!({ "from": "demain" })),
+        model_says("Quel jour ?"),
+    ])
+    .await;
+    let hub = lamp_hub().await;
+    let addr = serve(&hub, &house_with_model(&hub, &data, url)).await;
+    for expected in ["Judo lundi à 10 h.", "Quel jour ?"] {
+        let ask = question("Qu'est-ce qu'on a ?");
+        let (status, reply) = request(&addr, "POST", "/api/assistant", Some(&ask)).await;
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(parsed(&reply)["reply"], expected);
+    }
+    let asked = asked.lock().unwrap().clone();
+    // Nothing of the calendar goes before it is asked for.
+    assert!(!asked[0].contains("Judo"));
+    for said in [
+        "Judo",
+        "2099-03-02T10:00",
+        "Gymnase",
+        "Alex",
+        "Piscine",
+        "lundi 2 mars 2099",
+    ] {
+        assert!(asked[1].contains(said), "{said}: {}", asked[1]);
+    }
+    for unsaid in [
+        "1234",
+        "ev-secret",
+        "ev-attend",
+        "agent-bavard",
+        "raison privée",
+        "Bien plus tard",
+    ] {
+        assert!(!asked[1].contains(unsaid), "{unsaid}: {}", asked[1]);
+    }
+    assert!(asked[3].contains("YYYY-MM-DD"));
+    let _ = std::fs::remove_dir_all(&data);
+}
