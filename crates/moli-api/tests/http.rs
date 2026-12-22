@@ -5293,24 +5293,26 @@ async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
         .to_string();
     let call = model_calls(
         "propose_event",
-        &json!({ "name": "Visite surprise", "day": day, "start": "10:00", "end": "11:00" }),
+        &json!({ "name": "Visite surprise", "day_said": "dans dix jours", "day": day, "start": "10:00", "end": "11:00" }),
     );
     let past = model_calls(
         "propose_event",
-        &json!({ "name": "x", "day": "2020-01-01" }),
+        &json!({ "name": "x", "day_said": "dans dix jours", "day": "2020-01-01" }),
     );
     let (url, asked) = fake_model(vec![
         call.clone(),
         model_says("Proposé."),
-        call,
+        call.clone(),
         model_says("Déjà proposé."),
         past,
         model_says("C'est passé."),
+        call,
+        model_says("Il y est déjà."),
     ])
     .await;
     let hub = lamp_hub().await;
     let addr = serve(&hub, &house_with_model(&hub, &data, url)).await;
-    let ask = question("Propose la visite");
+    let ask = question("Propose la visite dans dix jours");
     let turn = || request(&addr, "POST", "/api/assistant", Some(&ask));
 
     let (status, reply) = turn().await;
@@ -5341,6 +5343,12 @@ async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
     let book = parsed(&book);
     assert_eq!(book["events"][0]["id"], json!(id));
     assert_eq!(book["events"][0]["start"], "10:00");
+    // Asked once more, now that the calendar has it: nothing waits again.
+    let reply = parsed(&turn().await.1);
+    assert_eq!(reply["cards"], json!([card]));
+    assert!(asked.lock().unwrap()[7].contains("already_in_calendar"));
+    let (_, book) = request_with(&addr, "GET", "/api/famille", None, &pin).await;
+    assert_eq!(parsed(&book)["proposals"], json!(null), "nothing waits");
 
     let journal = serde_json::to_string(&hub.journal(50)).unwrap();
     assert_eq!(journal.matches("famille.propositions.").count(), 2);

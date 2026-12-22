@@ -273,7 +273,8 @@ une confirmation courte.
 écrit au calendrier** : la proposition va dans le carnet de la famille (`famille.json` › `proposals`),
 comme celle d'un agent (`propose_calendar_event`, [api.md](api.md)), avec les mêmes règles : 20 en
 attente au plus, la même proposée deux fois ne change rien, une date passée, à plus de deux ans ou mal
-écrite est refusée avec la raison, le journal ne dit ni le nom ni le jour.
+écrite est refusée avec la raison, le journal ne dit ni le nom ni le jour. Un événement déjà
+au calendrier n'est pas proposé : la carte et la réponse disent qu'il y est.
 
 - La réponse porte une carte `event` (`{kind: "event", id}`) : « Ajouter » et « Refuser », sur les
   routes **humain** de la proposition ; sans le code de la maison, la carte n'a pas de bouton. La même
@@ -297,6 +298,10 @@ attente au plus, la même proposée deux fois ne change rien, une date passée, 
   `propose_event` tout de suite, avec le nom tel qu'il est dit (« Docteur » suffit), sans relire le
   calendrier ni réclamer un nom plus complet ou une heure de fin. Le tableau de bord ne renvoie que les
   mots de la conversation : la réponse à une question complète ce qui a déjà été dit.
+- **Le jour vient de la personne** : l'outil demande aussi les mots qui l'ont dit (`day_said`) ; s'ils
+  ne sont pas dans la conversation, rien n'est proposé et le modèle demande le jour (« Propose le
+  dentiste » : un petit modèle choisissait aujourd'hui).
+- « Rappelle-moi demain… » reste un automatisme : le calendrier ne prévient personne.
 - **Garde-fou** : un rendez-vous pris pour un automatisme donnerait un brouillon sans aucune action. Un
   brouillon qui ne commande rien et n'envoie aucun message n'est jamais enregistré (`Graph::acts`,
   outil `automation`) ; le modèle reçoit la raison et, si la maison a un calendrier, est renvoyé vers
