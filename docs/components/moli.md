@@ -219,6 +219,7 @@ numérotés `d1…dN` et leurs points) et les 25 outils du contrat (`tools/model
      l'avoir lu est interdit ; un mouvement n'est jamais un coup de sonnette).
    - `automation(request)` : crée un **brouillon** d'automatisme et montre une carte
      « Valider ».
+   - `calendar(from?, days?)` : **lit** le calendrier de la maison (voir plus bas).
    - `propose_event(name, day, …)` : **propose** un événement pour le calendrier de la famille
      (voir « Le calendrier de la famille », plus bas).
 3. Filets de sécurité, tous testés (`lib.rs`) : cartes évidentes ajoutées si le modèle n'en
@@ -282,7 +283,17 @@ attente au plus, la même proposée deux fois ne change rien, une date passée, 
   écran.
 - L'outil et sa consigne ne sont donnés au modèle que si la maison a un carnet (jamais dans une maison
   démo), et plus après la lecture des mots de l'agent extérieur (`ACTS`).
-- **Le modèle maison** ne propose pas d'événement : ses outils sont ceux de son contrat (`moli-v4`),
+- **Lire** : « Qu'est-ce qu'on a demain ? » appelle `calendar` (7 jours par défaut, 62 et 60 événements
+  au plus) : les événements de la famille et des calendriers déclarés, les fériés, les vacances
+  scolaires, les propositions en attente. **Ce que le modèle reçoit** : nom, jour, heures, lieu,
+  personnes et nom du calendrier ; jamais la note, ni qui a proposé un événement, ni pourquoi. Avec un
+  modèle en ligne, cela sort de la maison, seulement quand une question le demande : rien du calendrier
+  n'est dans la consigne permanente. C'est une donnée de niveau 1 (voir « Fournisseurs et niveaux de
+  confidentialité »), comme les noms et la présence ; un modèle local la garde chez soi.
+- Le nom d'un événement peut venir de n'importe qui (une invitation) : le modèle est prévenu que c'est
+  une donnée, et une fois le calendrier lu, plus aucun outil du tour n'envoie quoi que ce soit hors de la
+  maison (`LEAVES` : recherche web, agent extérieur).
+- **Le modèle maison** ne lit pas le calendrier et ne propose pas d'événement : ses outils sont ceux de son contrat (`moli-v4`),
   figés.
 
 ## Créer un automatisme (`auto.rs`)

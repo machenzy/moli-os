@@ -299,6 +299,10 @@ const ACTS: &[&str] = &[
     "delegation_steer",
     "delegation_stop",
 ];
+/// Of those, the ones that send words out of the house: gone from a turn that
+/// read the calendar (an invitation's name, written by anyone, could ask for
+/// the family's days to be sent away).
+const LEAVES: &[&str] = &["web_search", "delegate", "delegation_steer"];
 /// A handed-over task is followed this often, this long; then left to be asked.
 const FOLLOW_EVERY: Duration = Duration::from_secs(20);
 const FOLLOW_FOR: Duration = Duration::from_secs(30 * 60);
@@ -1722,6 +1726,7 @@ impl Assistant {
                 list.push(search_tool());
             }
             if self.calendar().is_some() {
+                list.push(calendar::read_tool());
                 list.push(calendar::propose_tool());
             }
             if self.0.hermes.is_some() {
@@ -1736,6 +1741,9 @@ impl Assistant {
         // tool it was not given.
         if run.heard_agent && ACTS.contains(&name) {
             return json!({ "error": format!("{name} is not offered after the agent's words") });
+        }
+        if run.read_calendar && LEAVES.contains(&name) {
+            return json!({ "error": format!("{name} is not offered once the calendar was read") });
         }
         match name {
             "get_device" => self.get_device(args, layout),
@@ -1754,6 +1762,7 @@ impl Assistant {
             "forecast" => self.forecast(args).await,
             "web_search" => self.web_search(args, run).await,
             "automation" => self.automation_tool(args, run).await,
+            "calendar" => self.read_calendar(args, run).await,
             "propose_event" => self.propose_event(args, run).await,
             "delegate" => self.delegate(args, run).await,
             "delegation_status" => self.delegation_status(run).await,
@@ -2295,6 +2304,8 @@ struct Run {
     /// The outside agent's words were read in this turn, or came back in
     /// a reply that relayed them (`tools_for`).
     heard_agent: bool,
+    /// The calendar was read in this turn (`LEAVES`).
+    read_calendar: bool,
     /// The answer will be heard (`Turn::spoken`).
     spoken: bool,
     /// Where the words to say while a tool works go, until they are said:
@@ -2512,13 +2523,19 @@ fn shortened(said: &str) -> String {
 
 /// The tools of one step. Once the agent's words were read in this turn,
 /// the tools that act on the house are gone from it: what the agent says
-/// may not become an order, even by way of the model.
+/// may not become an order, even by way of the model. Once the calendar was
+/// read, only those that send something out of the house are (`LEAVES`).
 fn tools_for(offered: &Json, run: &Run) -> Json {
     let mut tools = offered.clone();
-    if run.heard_agent
-        && let Some(list) = tools.as_array_mut()
-    {
-        list.retain(|t| !ACTS.contains(&t["function"]["name"].as_str().unwrap_or_default()));
+    let gone = if run.heard_agent {
+        ACTS
+    } else if run.read_calendar {
+        LEAVES
+    } else {
+        &[]
+    };
+    if let Some(list) = tools.as_array_mut() {
+        list.retain(|t| !gone.contains(&t["function"]["name"].as_str().unwrap_or_default()));
     }
     tools
 }
