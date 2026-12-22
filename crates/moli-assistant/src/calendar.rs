@@ -5,7 +5,7 @@
 
 use serde_json::{Value as Json, json};
 
-use super::{Assistant, MAX_CARDS, Run};
+use super::{Assistant, MAX_CARDS, Message, Run, house};
 use crate::directory::Done;
 
 /// An event as the conversation words it; the family's book checks it.
@@ -74,6 +74,7 @@ pub(crate) fn propose_tool() -> Json {
                 "type": "object",
                 "properties": {
                     "name": text("assistant.tools.propose_event.name"),
+                    "day_said": text("assistant.tools.propose_event.day_said"),
                     "day": text("assistant.tools.propose_event.day"),
                     "last": text("assistant.tools.propose_event.last"),
                     "start": text("assistant.tools.propose_event.start"),
@@ -86,7 +87,7 @@ pub(crate) fn propose_tool() -> Json {
                         "description": moli_i18n::tr!("assistant.tools.propose_event.people")
                     }
                 },
-                "required": ["name", "day"]
+                "required": ["name", "day_said", "day"]
             }
         }
     })
@@ -122,6 +123,31 @@ fn draft(args: &Json) -> EventDraft {
             .map(str::to_owned)
             .collect(),
     }
+}
+
+/// The words of a conversation, one space around each.
+pub(crate) fn heard(messages: &[Message]) -> String {
+    let said: Vec<String> = messages.iter().flat_map(|m| words(&m.content)).collect();
+    format!(" {} ", said.join(" "))
+}
+
+fn words(text: &str) -> Vec<String> {
+    house::norm(text)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether the words the model gives for the day come from the conversation:
+/// a small model asked for « le dentiste » alone picks a day by itself. One
+/// word that counts is enough (« le jeudi 24 » for « jeudi »): a number, or
+/// one longer than « the ».
+fn day_was_said(day_said: &str, heard: &str) -> bool {
+    words(day_said)
+        .iter()
+        .filter(|w| w.chars().count() > 3 || w.starts_with(|c: char| c.is_ascii_digit()))
+        .any(|w| heard.contains(&format!(" {w} ")))
 }
 
 impl Assistant {
@@ -182,6 +208,10 @@ impl Assistant {
         let Some(calendar) = self.calendar() else {
             return json!({ "error": "no family calendar in this house" });
         };
+        if !day_was_said(args["day_said"].as_str().unwrap_or_default(), &run.heard) {
+            let why = moli_i18n::tr!("assistant.tools.propose_event.no_day");
+            return json!({ "status": "refused", "reason": why });
+        }
         let event = draft(args);
         // Read back with its weekday: a wrong « jeudi » shows before it is said.
         let when = event
@@ -293,7 +323,7 @@ pub(crate) mod tests {
     async fn an_event_is_proposed_with_its_card_and_goes_back_to_the_model() {
         for spoken in [false, true] {
             let calendar = Arc::new(FakeCalendar::default());
-            let args = json!({ "name": " Dentiste ", "day": "2099-12-24", "last": "2099-12-24",
+            let args = json!({ "name": " Dentiste ", "day_said": "le 24", "day": "2099-12-24", "last": "2099-12-24",
                 "start": "10:00", "end": "", "location": "", "people": ["Alex", ""] });
             let (moli, asked) = moli_with(
                 Some(calendar.clone()),
@@ -333,7 +363,7 @@ pub(crate) mod tests {
             vec![
                 calls(
                     "propose_event",
-                    &json!({ "name": "x", "day": "2099-12-24" }),
+                    &json!({ "name": "x", "day_said": "le 24", "day": "2099-12-24" }),
                 ),
                 says("Trop de propositions attendent."),
             ],
@@ -342,6 +372,36 @@ pub(crate) mod tests {
         let reply = moli.turn(asks("Propose x le 24", false)).await.unwrap();
         assert!(reply.cards.is_empty(), "{:?}", reply.cards);
         assert!(asked.lock().unwrap()[1].contains("too many"));
+    }
+
+    /// « Propose le dentiste »: the day the model picks by itself is refused,
+    /// nothing is kept, and the model is told to ask.
+    #[tokio::test]
+    async fn a_day_nobody_said_is_never_proposed() {
+        let calendar = Arc::new(FakeCalendar::default());
+        let event = json!({ "name": "Dentiste", "day_said": "aujourd'hui", "day": "2099-12-24" });
+        let (moli, asked) = moli_with(
+            Some(calendar.clone()),
+            vec![calls("propose_event", &event), says("Quel jour ?")],
+        )
+        .await;
+        let reply = moli.turn(asks("Propose le dentiste", false)).await.unwrap();
+        assert!(reply.cards.is_empty(), "{:?}", reply.cards);
+        assert!(calendar.kept.lock().unwrap().is_empty());
+        assert!(asked.lock().unwrap()[1].contains("Demande le jour"));
+
+        let heard = |text: &str| heard(&asks(text, false).messages);
+        for (day_said, text, said) in [
+            ("jeudi 24 décembre", "ajoute dentiste Jeudi 10h", true),
+            ("du 3 au 7 mars", "nos vacances du 3 au 7 mars", true),
+            ("le 1er février", "le 1er fevrier, la crêperie", true),
+            ("aujourd'hui", "on fête ça aujourd’hui", true),
+            ("the next day", "propose the dentist", false),
+            ("le 2", "le dentiste à 12 h", false),
+            ("", "demain", false),
+        ] {
+            assert_eq!(day_was_said(day_said, &heard(text)), said, "{day_said}");
+        }
     }
 
     /// No calendar: neither the tool nor a word of it. After the outside
@@ -448,7 +508,7 @@ pub(crate) mod tests {
     async fn an_automation_that_does_nothing_is_not_kept_and_leads_to_the_calendar() {
         let alone = json!([{ "id": "t1", "type": "at_time", "at": "10:00", "days": [3] }]);
         let calendar = Arc::new(FakeCalendar::default());
-        let event = json!({ "name": "Docteur", "day": "2099-12-23", "start": "10:00" });
+        let event = json!({ "name": "Docteur", "day_said": "demain", "day": "2099-12-23", "start": "10:00" });
         let (reply, kept, asked) = drafted(
             Some(calendar.clone()),
             alone.clone(),
