@@ -20,6 +20,7 @@ mod access;
 pub mod admin_key;
 mod assets;
 mod assistant;
+mod assistant_calendar;
 mod automations;
 mod calendar_tools;
 mod calendars;
@@ -572,6 +573,25 @@ fn integration_routes(humans: &Arc<session::Sessions>, options: &Options) -> Rou
         ))))
 }
 
+/// The narrow doors the house opens to its assistant.
+fn open_doors(hub: &Hub, options: &Options, family: &Arc<family::Family>) {
+    let Some(moli) = &options.assistant else {
+        return;
+    };
+    // Moli adds people through the same household the screens use.
+    if let Some(household) = &options.household {
+        moli.set_directory(household.directory());
+    }
+    // And proposes events in the pages' own book (a demo house
+    // keeps none).
+    if !options.demo {
+        moli.set_calendar(Arc::new(assistant_calendar::FamilyCalendar {
+            hub: hub.clone(),
+            family: family.clone(),
+        }));
+    }
+}
+
 pub fn router(hub: Hub, shutdown: CancellationToken, options: &Options) -> Router {
     // The house's data folder, next to home.json.
     let data_dir = options
@@ -584,10 +604,7 @@ pub fn router(hub: Hub, shutdown: CancellationToken, options: &Options) -> Route
     // One book for the pages and the agents: two would lose each other's
     // changes.
     let family = Arc::new(family::Family::open(data_dir.as_deref()));
-    // Moli adds people through the same household the screens use.
-    if let (Some(moli), Some(household)) = (&options.assistant, &options.household) {
-        moli.set_directory(household.directory());
-    }
+    open_doors(&hub, options, &family);
     Router::new()
         .route("/api/health", get(rest::health))
         .merge(integration_routes(&humans, options))

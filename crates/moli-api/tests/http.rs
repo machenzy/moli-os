@@ -5190,3 +5190,151 @@ async fn an_agent_proposes_an_event_and_a_person_decides() {
     .await;
     assert!(error, "{answer}");
 }
+
+/// A model that gives `answers` in turn; what it was sent.
+async fn fake_model(
+    answers: Vec<serde_json::Value>,
+) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let kept = asked.clone();
+    tokio::spawn(async move {
+        for answer in answers {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let (mut raw, mut buf) = (Vec::new(), [0u8; 8192]);
+            loop {
+                let n = socket.read(&mut buf).await.unwrap();
+                raw.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&raw).to_ascii_lowercase();
+                let whole = text.split_once("\r\n\r\n").is_some_and(|(head, _)| {
+                    let length = head
+                        .lines()
+                        .find_map(|l| l.strip_prefix("content-length:"))
+                        .and_then(|v| v.trim().parse::<usize>().ok())
+                        .unwrap_or(0);
+                    raw.len() >= head.len() + 4 + length
+                });
+                if n == 0 || whole {
+                    break;
+                }
+            }
+            kept.lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&raw).into_owned());
+            let body = answer.to_string();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            );
+            socket.write_all(head.as_bytes()).await.unwrap();
+            socket.write_all(body.as_bytes()).await.unwrap();
+        }
+    });
+    (url, asked)
+}
+
+/// A model's answer: one call of `tool`.
+fn model_calls(tool: &str, args: &serde_json::Value) -> serde_json::Value {
+    json!({ "choices": [{ "message": { "role": "assistant", "content": null, "tool_calls": [
+        { "id": "c1", "type": "function",
+          "function": { "name": tool, "arguments": args.to_string() } }] } }] })
+}
+
+fn model_says(text: &str) -> serde_json::Value {
+    json!({ "choices": [{ "message": { "role": "assistant", "content": text } }] })
+}
+
+/// A house whose assistant asks this model, with its family book in `data`.
+fn house_with_model(hub: &Hub, data: &std::path::Path, base_url: String) -> moli_api::Options {
+    let config = moli_assistant::Config {
+        base_url,
+        ..moli_assistant::Config::default()
+    };
+    moli_api::Options {
+        ui_pin: Some(moli_api::UiPin::new("482915")),
+        home_path: Some(data.join("home.json")),
+        assistant: Some(
+            moli_assistant::Assistant::new(hub.clone(), None, None, None, config).unwrap(),
+        ),
+        ..moli_api::Options::default()
+    }
+}
+
+fn question(text: &str) -> serde_json::Value {
+    json!({ "messages": [{ "role": "user", "content": text }] })
+}
+
+fn parsed(body: &str) -> serde_json::Value {
+    serde_json::from_str(body).unwrap()
+}
+
+/// The assistant proposes an event in the pages' own book, under the agents'
+/// rules: in no calendar before a person adds it, journaled without its name.
+#[tokio::test]
+async fn the_assistant_proposes_an_event_and_a_person_adds_it() {
+    let data = std::env::temp_dir().join(format!("moli-http-chat-event-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let day = jiff::Zoned::now()
+        .date()
+        .checked_add(jiff::Span::new().days(10))
+        .unwrap()
+        .to_string();
+    let call = model_calls(
+        "propose_event",
+        &json!({ "name": "Visite surprise", "day": day, "start": "10:00", "end": "11:00" }),
+    );
+    let past = model_calls(
+        "propose_event",
+        &json!({ "name": "x", "day": "2020-01-01" }),
+    );
+    let (url, asked) = fake_model(vec![
+        call.clone(),
+        model_says("Proposé."),
+        call,
+        model_says("Déjà proposé."),
+        past,
+        model_says("C'est passé."),
+    ])
+    .await;
+    let hub = lamp_hub().await;
+    let addr = serve(&hub, &house_with_model(&hub, &data, url)).await;
+    let ask = question("Propose la visite");
+    let turn = || request(&addr, "POST", "/api/assistant", Some(&ask));
+
+    let (status, reply) = turn().await;
+    let reply = parsed(&reply);
+    assert_eq!(status, 200, "{reply}");
+    let card = reply["cards"][0].clone();
+    assert_eq!(card["kind"], "event");
+    let id = card["id"].as_str().unwrap().to_owned();
+    // Asked again: the same one, the house told once.
+    let reply = parsed(&turn().await.1);
+    assert_eq!(reply["cards"], json!([card]));
+    // Refused by the book: no card, the reason to the model.
+    let reply = parsed(&turn().await.1);
+    assert_eq!(reply["cards"], json!([]));
+    assert!(asked.lock().unwrap()[5].contains("an event to come"));
+
+    let pin = pin_session(&addr, "482915").await;
+    let (_, book) = request_with(&addr, "GET", "/api/famille", None, &pin).await;
+    let book = parsed(&book);
+    assert_eq!(book["events"], json!([]), "in no calendar yet");
+    assert_eq!(book["proposals"].as_array().unwrap().len(), 1);
+    assert_eq!(book["proposals"][0]["by"], moli_i18n::assistant());
+    let add = format!("/api/famille/propositions/{id}/ajouter");
+    let (status, _) = request_with(&addr, "POST", &add, None, "").await;
+    assert_eq!(status, 403);
+    let (status, book) = request_with(&addr, "POST", &add, None, &pin).await;
+    assert_eq!(status, 200, "{book}");
+    let book = parsed(&book);
+    assert_eq!(book["events"][0]["id"], json!(id));
+    assert_eq!(book["events"][0]["start"], "10:00");
+
+    let journal = serde_json::to_string(&hub.journal(50)).unwrap();
+    assert_eq!(journal.matches("famille.propositions.").count(), 2);
+    assert!(!journal.contains("Visite"), "{journal}");
+    let _ = std::fs::remove_dir_all(&data);
+}

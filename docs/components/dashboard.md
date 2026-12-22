@@ -498,6 +498,7 @@ En tête des pages Calendrier et Famille : les événements qu'un agent propose
 (`propose_calendar_event`, #375), avec qui le demande et pourquoi. « Ajouter » le met au calendrier
 de la famille, « Refuser » l'efface ; les deux demandent une personne avec le code (sans lui, l'écran
 montre la proposition et dit de l'entrer). Rien à décider : rien ne s'affiche.
+Ce que l'assistant propose dans la conversation y est aussi, et se décide aussi sur la carte de sa réponse.
 
 ## La carte « Calendrier » (`ui/CalendarCard.svelte`)
 
