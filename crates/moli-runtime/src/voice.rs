@@ -46,6 +46,14 @@ pub struct Pcm {
     pub rate: u32,
 }
 
+/// How a sound is written for the player that fetches it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Clip {
+    #[default]
+    Flac,
+    Wav,
+}
+
 /// An announcement and its optional transient visual correlation.
 #[derive(Clone, Debug)]
 pub struct Announcement {
@@ -80,21 +88,25 @@ pub trait VoiceBrain: Send + Sync + std::fmt::Debug {
     /// streamed while it is made. `None` when no voice can say it.
     fn voice_url(&self, base: &str, text: &str) -> Option<String>;
 
-    /// The same voice for a media player's announcement: FLAC, which every
-    /// ESPHome media player decodes (some firmwares have no WAV).
+    /// The same voice for a media player's announcement: FLAC, which the
+    /// ESPHome firmware always decodes (it may have no WAV).
     fn announcement_url(&self, base: &str, text: &str) -> Option<String> {
         self.voice_url(base, text)
     }
 
-    /// Associates generated audio with its output. Existing brains remain valid.
+    /// Associates generated audio with its output, written as `clip`.
     fn announcement_for(
         &self,
         base: &str,
         text: &str,
         _device: &moli_core::DeviceId,
+        clip: Clip,
     ) -> Option<Announcement> {
-        self.announcement_url(base, text)
-            .map(|url| Announcement { url, visual: None })
+        match clip {
+            Clip::Flac => self.announcement_url(base, text),
+            Clip::Wav => self.voice_url(base, text),
+        }
+        .map(|url| Announcement { url, visual: None })
     }
 
     /// `text` in Moli's voice, whole: 16-bit mono samples and their rate,

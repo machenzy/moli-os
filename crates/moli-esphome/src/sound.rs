@@ -1,6 +1,16 @@
 //! Sounds the satellite needs from Moli: what it heard, as a WAV for the
 //! transcription, and the end-of-conversation chime, made here (no file).
 
+use moli_runtime::voice::Clip;
+
+/// Samples written for the device's player.
+fn clip(samples: &[i16], rate: u32, clip: Clip) -> Vec<u8> {
+    match clip {
+        Clip::Flac => moli_audio::flac::encode(samples, rate),
+        Clip::Wav => moli_audio::pcm::wav(samples, rate),
+    }
+}
+
 /// 16-bit mono PCM in a WAV container.
 #[must_use]
 pub fn wav(pcm: &[u8], rate: u32) -> Vec<u8> {
@@ -25,15 +35,15 @@ pub fn wav(pcm: &[u8], rate: u32) -> Vec<u8> {
 /// A tenth of a second of silence: what the device plays when a speaker said
 /// the answer, so that it listens again once it has.
 #[must_use]
-pub fn silence() -> Vec<u8> {
-    moli_audio::flac::encode(&[0; 2_205], 22_050)
+pub fn silence(format: Clip) -> Vec<u8> {
+    clip(&[0; 2_205], 22_050, format)
 }
 
 /// Two soft notes going down (A5 then E5): the conversation is over.
 /// Like a spoken answer, TTS_END plays this through the media player's
 /// announcement decoder. Some firmwares decode FLAC and MP3, but not WAV.
 #[must_use]
-pub fn chime() -> Vec<u8> {
+pub fn chime(format: Clip) -> Vec<u8> {
     const RATE: u32 = 22_050;
     let mut pcm = Vec::new();
     for (freq, ms) in [(880.0_f64, 130_u32), (659.25, 200)] {
@@ -49,7 +59,7 @@ pub fn chime() -> Vec<u8> {
             pcm.push(sample);
         }
     }
-    moli_audio::flac::encode(&pcm, RATE)
+    clip(&pcm, RATE, format)
 }
 
 #[cfg(test)]

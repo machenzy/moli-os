@@ -7,7 +7,7 @@ use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 
 use moli_core::{DeviceId, Origin, PointId, Value};
-use moli_runtime::voice::{Announcement, Answer, AtDoor, Pcm, Said, Speaker, VoiceBrain};
+use moli_runtime::voice::{Announcement, Answer, AtDoor, Clip, Pcm, Said, Speaker, VoiceBrain};
 use moli_runtime::voice_visual::VoiceVisual;
 use moli_runtime::{BoxFuture, DeviceView};
 use ring::rand::{SecureRandom as _, SystemRandom};
@@ -336,11 +336,21 @@ impl VoiceBrain for Assistant {
         ))
     }
 
-    fn announcement_for(&self, base: &str, text: &str, device: &DeviceId) -> Option<Announcement> {
+    fn announcement_for(
+        &self,
+        base: &str,
+        text: &str,
+        device: &DeviceId,
+        clip: Clip,
+    ) -> Option<Announcement> {
+        let extension = match clip {
+            Clip::Flac => "flac",
+            Clip::Wav => "wav",
+        };
         let visual = self.0.hub.voice_visual(device.clone());
         let id = self.prepare(text.trim(), visual.clone())?;
         Some(Announcement {
-            url: format!("{}/api/voice/{id}.flac", base.trim_end_matches('/')),
+            url: format!("{}/api/voice/{id}.{extension}", base.trim_end_matches('/')),
             visual,
         })
     }
@@ -569,7 +579,9 @@ fn samples_of(pcm: &[u8]) -> Vec<i16> {
         .collect()
 }
 
-/// A 16-bit mono WAV header whose sizes say « until the end ».
+/// A 16-bit mono WAV header whose sizes say « until the end »: all ones, as
+/// ffmpeg writes a WAV it cannot rewind (an odd size is refused by players
+/// that count whole samples).
 fn open_wav_header(rate: u32) -> Vec<u8> {
     let mut h = Vec::with_capacity(44);
     h.extend_from_slice(b"RIFF");
@@ -583,7 +595,7 @@ fn open_wav_header(rate: u32) -> Vec<u8> {
     h.extend_from_slice(&2u16.to_le_bytes());
     h.extend_from_slice(&16u16.to_le_bytes());
     h.extend_from_slice(b"data");
-    h.extend_from_slice(&(u32::MAX - 36).to_le_bytes());
+    h.extend_from_slice(&u32::MAX.to_le_bytes());
     h
 }
 
@@ -865,6 +877,9 @@ mod tests {
             u32::from_le_bytes(header[24..28].try_into().unwrap()),
             24_000
         );
+        // « Until the end », for the file and for its samples.
+        assert_eq!(header[4..8], [0xFF; 4]);
+        assert_eq!(header[40..44], [0xFF; 4]);
     }
 
     #[test]
@@ -1021,8 +1036,19 @@ mod tests {
                 "http://media.example.test",
                 "Some words",
                 &"voice:test".into(),
+                Clip::Flac,
             )
             .unwrap();
+        assert!(announcement.url.strip_suffix(".flac").is_some());
+        let wav = moli
+            .announcement_for(
+                "http://media.example.test",
+                "Some words",
+                &"voice:test".into(),
+                Clip::Wav,
+            )
+            .unwrap();
+        assert!(wav.url.strip_suffix(".wav").is_some());
         let visual = announcement.visual.unwrap();
         visual.playing();
         let event = events.try_recv().unwrap();

@@ -12,7 +12,7 @@ use std::time::Duration;
 use moli_core::{DeviceId, Value};
 use moli_runtime::DriverCtx;
 use moli_runtime::media::Image;
-use moli_runtime::voice::{Answer, Said, Speaker, VoiceBrain};
+use moli_runtime::voice::{Answer, Clip, Said, Speaker, VoiceBrain};
 use moli_runtime::voice_visual::VoiceVisual;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -108,6 +108,8 @@ pub(crate) struct Voice {
     /// The speaker that says the answers (`speaker` of the configuration).
     speaker: Option<String>,
     media_player: Option<u32>,
+    /// How the device's player wants its sounds.
+    clip: Clip,
     heard_at: Option<Instant>,
     waiting_used: bool,
     waiting: Option<Waiting>,
@@ -153,6 +155,7 @@ impl Voice {
             media_base: media_base.map(|b| b.trim_end_matches('/').to_owned()),
             speaker: speaker.filter(|s| !s.trim().is_empty()),
             media_player,
+            clip: Clip::default(),
             heard_at: None,
             waiting_used: false,
             waiting: None,
@@ -170,6 +173,11 @@ impl Voice {
             awaiting_reset: false,
         };
         (voice, thoughts)
+    }
+
+    /// The sounds are written as `clip` from now on.
+    pub(crate) fn write_as(&mut self, clip: Clip) {
+        self.clip = clip;
     }
 
     /// When something must happen even if the device says nothing.
@@ -413,7 +421,7 @@ impl Voice {
                     return Ok(());
                 };
                 if said {
-                    let Some(silence) = self.publish(ctx, sound::silence()) else {
+                    let Some(silence) = self.publish(ctx, sound::silence(self.clip)) else {
                         return self.fail(ctx, id, tx, "no silence to play").await;
                     };
                     return self.answered(ctx, id, tx, &silence, closes).await;
@@ -531,7 +539,7 @@ impl Voice {
         let announcement = match (ctx.voice_brain(), &self.media_base) {
             // TTS_END uses the firmware's announcement player too;
             // a conversation does not give it a separate WAV decoder.
-            (Some(brain), Some(base)) => brain.announcement_for(base, reply, id),
+            (Some(brain), Some(base)) => brain.announcement_for(base, reply, id, self.clip),
             _ => None,
         };
         let Some(announcement) = announcement else {
@@ -563,13 +571,17 @@ impl Voice {
     }
 
     /// A sound the device fetches: its address.
-    fn publish(&self, ctx: &DriverCtx, flac: Vec<u8>) -> Option<String> {
+    fn publish(&self, ctx: &DriverCtx, bytes: Vec<u8>) -> Option<String> {
         let base = self.media_base.as_ref()?;
+        let (extension, content_type) = match self.clip {
+            Clip::Flac => ("flac", "audio/flac"),
+            Clip::Wav => ("wav", "audio/wav"),
+        };
         let name = ctx.media_publisher().publish(
-            "flac",
+            extension,
             Image {
-                content_type: "audio/flac".into(),
-                bytes: flac,
+                content_type: content_type.into(),
+                bytes,
             },
         )?;
         Some(format!("{base}/api/media/{name}"))
@@ -606,7 +618,8 @@ impl Voice {
                 Some(Waiting::Pending { words, .. }) => {
                     if let (Some(key), Some(brain), Some(base)) =
                         (self.media_player, ctx.voice_brain(), &self.media_base)
-                        && let Some(announcement) = brain.announcement_for(base, &words, id)
+                        && let Some(announcement) =
+                            brain.announcement_for(base, &words, id, self.clip)
                     {
                         self.set_visual(announcement.visual);
                         tx.send(
@@ -693,7 +706,7 @@ impl Voice {
             ],
         )
         .await?;
-        let chime = self.publish(ctx, sound::chime());
+        let chime = self.publish(ctx, sound::chime(self.clip));
         if let Some(url) = &chime {
             Self::event(tx, VoiceEvent::TtsEnd, &[("url", url)]).await?;
         }

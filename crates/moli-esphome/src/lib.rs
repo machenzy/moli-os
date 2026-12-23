@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, bail};
 use moli_core::{Access, Device, DeviceId, Kind, PointSpec, Semantic, Unit, Value};
+use moli_runtime::voice::Clip;
 use moli_runtime::{BoxFuture, CommandRequest, Driver, DriverCtx};
 use serde::Deserialize;
 use tokio::net::TcpStream;
@@ -514,6 +515,8 @@ struct Entities {
     /// no generic ones.
     satellite: bool,
     media_player: Option<u32>,
+    /// How its player wants the sounds Moli makes.
+    clip: Clip,
     button: Option<u32>,
     mic_muted: Option<u32>,
     buttons_disabled: Option<u32>,
@@ -823,6 +826,17 @@ impl Entities {
     }
 }
 
+/// The format of the sounds for a player that decodes `formats`: FLAC, unless
+/// it says it has WAV and no FLAC (ESPHome's own decoder is not always listed).
+fn clip_for(formats: &[String]) -> Clip {
+    let has = |name: &str| formats.iter().any(|f| f == name);
+    if has("wav") && !has("flac") {
+        Clip::Wav
+    } else {
+        Clip::Flac
+    }
+}
+
 /// A connection open and introduced: hello said, the device and its entities known.
 struct Opened {
     tx: Outbox,
@@ -871,7 +885,10 @@ async fn open(config: &Config, psk: &[u8; 32]) -> anyhow::Result<Opened> {
         }
         match kind {
             api::LIST_ENTITIES_DONE => break,
-            api::LIST_MEDIA_PLAYER => entities.media_player = api::entity(&payload).map(|e| e.key),
+            api::LIST_MEDIA_PLAYER => {
+                entities.media_player = api::entity(&payload).map(|e| e.key);
+                entities.clip = clip_for(&api::media_formats(&payload));
+            }
             api::LIST_EVENT => entities.button = api::entity(&payload).map(|e| e.key),
             _ => {}
         }
@@ -949,6 +966,7 @@ async fn session(
         config.speaker.clone(),
         entities.media_player,
     );
+    voice.write_as(entities.clip);
 
     let mut ping = tokio::time::interval(PING_EVERY);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -1226,7 +1244,9 @@ async fn order(
             let announcement = ctx
                 .voice_brain()
                 .zip(media_base)
-                .and_then(|(brain, base)| brain.announcement_for(base, text, &command.device.id))
+                .and_then(|(brain, base)| {
+                    brain.announcement_for(base, text, &command.device.id, entities.clip)
+                })
                 .ok_or_else(|| moli_i18n::tr!("pilotes.esphome.sans_voix"))?;
             voice.set_visual(announcement.visual);
             api::announce(key, &announcement.url)
@@ -1284,6 +1304,23 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     use super::*;
+
+    #[test]
+    fn the_sounds_follow_what_the_player_decodes() {
+        let player = |formats: &[&str]| {
+            let listed = formats
+                .iter()
+                .fold(Writer::new().fixed32(2, 7), |w, format| {
+                    w.msg(9, Writer::new().str(1, format).uint(2, 48_000))
+                })
+                .finish();
+            clip_for(&api::media_formats(&listed))
+        };
+        assert_eq!(player(&["mp3", "wav", "mp3"]), Clip::Wav);
+        assert_eq!(player(&["flac", "wav"]), Clip::Flac);
+        assert_eq!(player(&["mp3"]), Clip::Flac);
+        assert_eq!(player(&[]), Clip::Flac, "a player that says nothing");
+    }
 
     fn owned(words: &[&str]) -> Vec<String> {
         words.iter().map(|w| (*w).to_owned()).collect()

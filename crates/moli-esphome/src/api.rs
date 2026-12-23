@@ -136,6 +136,17 @@ pub fn entity(payload: &[u8]) -> Option<Entity> {
     })
 }
 
+/// `ListEntitiesMediaPlayerResponse`: the formats the player says it decodes
+/// (field 9, their names), empty when it says nothing.
+#[must_use]
+pub fn media_formats(payload: &[u8]) -> Vec<String> {
+    parse(payload).map_or_else(Vec::new, |m| {
+        m.all_msgs(9)
+            .filter_map(|f| f.str(1).map(str::to_ascii_lowercase))
+            .collect()
+    })
+}
+
 /// `EntityCategory`: the device's own settings (`restart`, `safe_mode`,
 /// `factory_reset`…), not what it measures or drives.
 pub const CATEGORY_CONFIG: u64 = 1;
@@ -433,10 +444,18 @@ pub fn log_line(payload: &[u8]) -> Option<(u64, String)> {
     Some((m.uint(1).unwrap_or(0), plain.trim().to_owned()))
 }
 
+/// The microphone's audio comes through the API, as Home Assistant's client
+/// asks for it (`1 << 2`). ESPHome does not look at it; other firmwares
+/// speaking its API close the connection without it.
+const VOICE_API_AUDIO: u64 = 1 << 2;
+
 /// `SubscribeVoiceAssistantRequest`: Moli is the device's voice assistant.
 #[must_use]
 pub fn subscribe_voice() -> Vec<u8> {
-    Writer::new().bool(1, true).finish()
+    Writer::new()
+        .bool(1, true)
+        .uint(2, VOICE_API_AUDIO)
+        .finish()
 }
 
 /// The device starts (a wake word, its button, a continued conversation) or stops.
@@ -572,6 +591,14 @@ mod tests {
         let set = set_wake_words(&["hey_moli", "dis_moli"]);
         let set = parse(&set).unwrap();
         assert_eq!(set.all_bytes(1).count(), 2);
+    }
+
+    #[test]
+    fn the_voice_subscription_asks_for_audio_through_the_api() {
+        let bytes = subscribe_voice();
+        let m = parse(&bytes).unwrap();
+        assert!(m.bool(1));
+        assert_eq!(m.uint(2), Some(4));
     }
 
     #[test]

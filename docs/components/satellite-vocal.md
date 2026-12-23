@@ -27,7 +27,8 @@ Cinq composants du firmware, chacun pour une raison précise :
 
 Moli ne fait **aucune** détection de mot de réveil et n'envoie pas le son de la réponse par
 l'API native ESPHome : il donne à l'appareil une URL **FLAC**, que celui-ci va chercher en
-HTTP. Avec la synthèse cloud, le son arrive au fil de sa génération ; avec Piper en local,
+HTTP. Un lecteur qui annonce WAV sans FLAC (`supported_formats` de l'API native) reçoit du
+**WAV**. Avec la synthèse cloud, le son arrive au fil de sa génération ; avec Piper en local,
 la synthèse est terminée avant l'envoi.
 
 ## Le matériel
@@ -404,7 +405,7 @@ C'est une commande comme une autre — **la garde s'applique** (pièce protégé
 4. La phrase est transcrite (cloud par défaut, Whisper local en secours), puis le texte part
    chez le modèle de conversation et la réponse revient.
 5. `INTENT_END{conversation_id, continue_conversation=1}`, `TTS_START{text}`, puis
-   `TTS_END{url}` — une URL FLAC préparée par `brain.announcement_url`
+   `TTS_END{url}` — une URL FLAC (ou WAV) préparée par `brain.announcement_for`
    (`/api/voice/<id aléatoire>.flac`, disponible pendant **60 secondes**), puis `RUN_END`.
 6. L'appareil ouvre cette URL HTTP et joue la réponse en **annonce** : la synthèse cloud est
    transmise au fil de sa génération, sans attendre le fichier complet. Le secours Piper
@@ -427,7 +428,7 @@ C'est une commande comme une autre — **la garde s'applique** (pièce protégé
    est enregistré dans l'historique comme une fausse activation, mais il n'y a pas de second
    essai : la conversation s'arrête). Moli envoie alors
    `INTENT_END{continue_conversation=0}` et **un carillon** qu'il fabrique lui-même
-   (`sound.rs`, aucun fichier sur l'appareil). Ce carillon est un média FLAC complet sous
+   (`sound.rs`, aucun fichier sur l'appareil). Ce carillon est un média FLAC (ou WAV) complet sous
    `/api/media/<nom aléatoire>.flac`, valable **5 minutes**, distinct des réponses sous
    `/api/voice/`.
 9. Si l'appareil demande l'arrêt (`VoiceAssistantRequest{start=false}`, un appui sur le bouton), Moli oublie

@@ -166,9 +166,10 @@ impl VoiceBrain for VisualBrain {
         base: &str,
         text: &str,
         device: &DeviceId,
+        clip: Clip,
     ) -> Option<moli_runtime::voice::Announcement> {
         Some(moli_runtime::voice::Announcement {
-            url: Brain.announcement_url(base, text)?,
+            url: Brain.announcement_for(base, text, device, clip)?.url,
             visual: self.0.voice_visual(device.clone()),
         })
     }
@@ -204,6 +205,7 @@ impl VoiceBrain for Brain {
 #[derive(Debug)]
 struct Playback {
     answer: bool,
+    clip: Clip,
     urls: mpsc::Sender<String>,
 }
 
@@ -230,6 +232,7 @@ impl Driver for Playback {
                 None,
                 Some(42),
             );
+            voice.write_as(self.clip);
             let id = ctx.device_id("aabbccddeeff");
             if self.answer {
                 voice
@@ -269,9 +272,9 @@ impl Driver for Playback {
     }
 }
 
-/// Decode the media selected by the actual encrypted TTS_END event. Like a
-/// firmware without WAV, this player rejects that format before playback.
-async fn play(answer: bool) -> (u32, Vec<i16>) {
+/// The address in the actual encrypted TTS_END event, and the hub that
+/// published it.
+async fn played(answer: bool, clip: Clip) -> (Hub, String) {
     let hub = Hub::new(HubOptions::default()).unwrap();
     hub.set_voice_brain(Arc::new(Brain));
     let (urls, mut received) = mpsc::channel(1);
@@ -279,7 +282,7 @@ async fn play(answer: bool) -> (u32, Vec<i16>) {
     spawn_driver(
         &hub,
         InstanceId::from("voice"),
-        Arc::new(Playback { answer, urls }),
+        Arc::new(Playback { answer, clip, urls }),
         cancel.clone(),
     );
     let url = tokio::time::timeout(Duration::from_secs(3), received.recv())
@@ -287,6 +290,13 @@ async fn play(answer: bool) -> (u32, Vec<i16>) {
         .expect("a TTS_END event")
         .unwrap();
     cancel.cancel();
+    (hub, url)
+}
+
+/// Decode the media of the TTS_END event. Like a firmware without WAV, this
+/// player rejects that format before playback.
+async fn play(answer: bool) -> (u32, Vec<i16>) {
+    let (hub, url) = played(answer, Clip::Flac).await;
     assert!(
         url.rsplit_once('.')
             .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("flac")),
@@ -542,6 +552,27 @@ async fn the_closing_chime_reaches_a_flac_only_player() {
     assert_eq!(samples.len(), 7276, "the complete 330 ms chime");
     assert_eq!(samples[0], 0);
     assert!(samples.iter().any(|sample| sample.abs() > 1000));
+}
+
+#[tokio::test]
+async fn a_player_without_flac_gets_the_answer_and_the_chime_in_wav() {
+    let (_, url) = played(true, Clip::Wav).await;
+    assert_eq!(url, "http://media.example.test/answer.wav");
+    let (hub, url) = played(false, Clip::Wav).await;
+    let name = url.rsplit('/').next().unwrap();
+    assert!(
+        std::path::Path::new(name)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("wav")),
+        "{url}"
+    );
+    let media = hub.published_media(name).unwrap();
+    assert_eq!(media.content_type, "audio/wav");
+    let bytes = media.bytes;
+    assert_eq!((&bytes[..4], &bytes[8..12]), (&b"RIFF"[..], &b"WAVE"[..]));
+    let rate = u32::from_le_bytes(bytes[24..28].try_into().unwrap());
+    assert_eq!(rate, 22_050);
+    assert_eq!(bytes.len(), 44 + 2 * 7276, "the complete 330 ms chime");
 }
 
 #[derive(Debug)]

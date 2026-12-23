@@ -415,9 +415,10 @@ Tests : `cd web && npm test`.
 Les réponses de conversation et le carillon de fin passent tous deux par le lecteur
 d'annonces du firmware, via l'événement `TTS_END`. Certains firmwares n'embarquent que
 les décodeurs FLAC et MP3 : Moli fournit donc ces deux sons en **FLAC**, y compris pendant
-une conversation. L'enregistrement envoyé à la transcription reste en WAV. Le pilote
-demande `VoiceBrain::announcement_url` pour la réponse et publie le carillon en
-`audio/flac`. Les tests relisent les événements chiffrés remis au satellite et décodent
+une conversation. Un lecteur qui annonce WAV sans FLAC (`supported_formats` de l'API) les
+reçoit en **WAV**. L'enregistrement envoyé à la transcription reste en WAV. Le pilote
+demande `VoiceBrain::announcement_for` pour la réponse, dans le format retenu, et publie
+le carillon dans le même format. Les tests relisent les événements chiffrés remis au satellite et décodent
 le carillon avec un véritable décodeur FLAC.
 
 Un journal `voice spoken` ne prouve pas que le haut-parleur a joué la phrase : il est
