@@ -76,7 +76,7 @@ Le hub l'appelle quand une surface demande une image : rien n'est récupéré po
 ```toml
 [[driver]]
 id = "enceinte"         # non vide, sans ':' ni '/', unique ; réservés : core, assistant, automations
-kind = "sonos"          # z2m, zwave, rfxcom2mqtt, hue, dirigera, tuya, reolink, sonos, philips, frigate, bambu, tapo, lifx, govee, shelly, igd, synology, proxmox, helpers, calendar, profile
+kind = "sonos"          # z2m, zwave, rfxcom2mqtt, valetudo, hue, dirigera, tuya, reolink, sonos, philips, frigate, bambu, tapo, lifx, govee, wled, wiz, shelly, igd, synology, proxmox, helpers, calendar, profile
 # enabled = false       # désactive l'instance sans la supprimer
 
 [driver.options]        # s'applique au [[driver]] qui précède ; clés inconnues refusées
@@ -98,9 +98,9 @@ l'exige).
 - Un humain y range une valeur par un tube, jamais au clavier :
   `printf %s "$V" | moli-os secrets set <instance> <nom>` ; `moli-os secrets forget <instance> <nom>`.
   Redémarrer moli-os ensuite (les pilotes lisent leurs secrets au démarrage).
-- Seuls `z2m`, `zwave` et `rfxcom2mqtt` (`password_env`) et, en option, `hue` (`app_key_env`) lisent un
+- Seuls `z2m`, `zwave`, `rfxcom2mqtt` et `valetudo` (`password_env`) et, en option, `hue` (`app_key_env`) lisent un
   secret dans une variable d'environnement ; la config ne contient que le **nom** de la
-  variable. `z2m` lit aussi son mot de passe dans le coffre (`password`) quand `password_env` est
+  variable. `z2m` et `valetudo` lisent aussi leur mot de passe dans le coffre (`password`) quand `password_env` est
   absent : rien de secret dans l'environnement (qu'un outil de déploiement peut afficher).
 - Aucune surface ne sert jamais un secret.
 
@@ -805,6 +805,60 @@ discovery_topic = "homeassistant"  # défaut (homeassistant.discovery_topic du p
   commande étranger, collision d'identifiants, plafonds ; `src/lib.rs` : routage des
   sujets, état du pont, conditions du nettoyage, décision de commande.
 
+## `valetudo` : aspirateurs robots Valetudo (`crates/moli-valetudo`)
+
+- **Couvre** : tout robot qui tourne sous [Valetudo](https://valetudo.cloud) (Roborock, Dreame,
+  Xiaomi…), sans cloud. Une instance = un broker ; chaque robot qui y publie devient un appareil.
+- **Protocole** : MQTT local (1883 par défaut), convention Homie de Valetudo. Abonnement à
+  quelques sujets sous `{prefix}/+/` seulement : `$state`, `$name`, `$nodes`,
+  `StatusStateAttribute/+`, `BatteryStateAttribute/level`, `FanSpeedControlCapability/preset` et
+  son `$format`, `CurrentStatisticsCapability/+`. Jamais la carte (`MapData`, gros et fréquent).
+  Ordres sur `{prefix}/{identifiant}/BasicControlCapability/operation/set` (`START`, `STOP`,
+  `PAUSE`, `HOME`), `LocateCapability/locate/set` (`PERFORM`) et
+  `FanSpeedControlCapability/preset/set`.
+- **Configuration** :
+
+```toml
+[[driver]]
+id = "valetudo"
+kind = "valetudo"
+[driver.options]
+host = "192.168.1.x"
+# port = 1883
+# topic_prefix = "valetudo"              # « Topic prefix » de Valetudo
+# username = "moli-os"
+# password_env = "MOLI_VALETUDO_PASSWORD" # NOM de la variable ; sinon le `password` du coffre
+# client_id = "…"                        # défaut : moli-os-<instance>
+```
+
+- **Appareils** : un robot naît quand son `$nodes` arrive (ses capacités) ; ce qu'il a publié
+  avant (état retenu) est gardé et publié avec lui. Il est republié quand ses points changent
+  (puissances annoncées dans `$format`, capacités). Identité : `valetudo:<identifiant>`
+  (lettres, chiffres, `-` et `_`, 64 au plus) ; nom : `$name`. 16 robots au plus par instance.
+  Un robot retiré du broker n'est pas supprimé : il reste hors ligne.
+- **Points** (seulement si le robot a la capacité) : les clés des robots Tuya, que lit la carte
+  robot de l'Accueil (`VacuumCard.svelte`) : `clean`, `pause`, `dock` (écriture, `Control` :
+  accord humain pour un agent), `locate` (écriture), `state` (le mot de Valetudo : `docked`,
+  `idle`, `cleaning`, `paused`, `returning`, `error`, `moving`, `manual_control`), `battery` (%),
+  `fan_speed` (écriture, `Config`, les puissances du robot), `clean_time` (s) et `clean_area` (m²,
+  au dixième, depuis des cm²) si les statistiques courantes sont exposées, `fault` (`Alert` : état
+  `error` ou erreur d'une gravité autre que `none`) et `detail` (`error_description`).
+  Lus : `clean` vrai en `cleaning` ou `paused`, `pause` en `paused`, `dock` en `returning`.
+- **Ordres** : `clean` vrai → `START`, faux → `STOP` ; `pause` vrai → `PAUSE`, faux → `START`
+  (Valetudo reprend la session) ; `dock` vrai → `HOME`, faux → `STOP` ; `locate` vrai →
+  `PERFORM` ; `fan_speed` → la puissance, si le robot l'annonce. Refusés : broker injoignable,
+  robot inconnu ou hors ligne, capacité absente. Un ordre réussi est remis au broker : l'état
+  suit par les sujets du robot.
+- **Disponibilité** : `$state` à `ready` ; `lost` (testament MQTT), `disconnected`, `init` ou un
+  `$state` vidé : hors ligne.
+- **Pas encore** : nettoyage par pièce ou par zone, aller à un point, carte, consommables,
+  station (vidage, lavage), volume, verrouillage des touches.
+- **Tests** : `src/tests.rs` sur `integrations/valetudo/fixtures/retained.json` (construite
+  d'après la référence MQTT de Valetudo, **pas une capture**) : naissance avec `$nodes`, valeurs
+  d'avant gardées, puissances ajoutées, états, défaut, disponibilité, valeurs farfelues,
+  identifiants, plafond, ordres, décision de commande, mot de passe. **La boucle MQTT elle-même
+  (`run`) n'est couverte par aucun test.**
+
 ## `zigbee` : Zigbee natif, clé EZSP (`crates/moli-zigbee`)
 
 - **Couvre** (phases 1 à 3, essayées sur une clé ZBDongle-E et une ampoule Innr RB 287 C ;
@@ -1157,6 +1211,7 @@ host = "192.168.1.x"
 - **Identité** : un appareil `linky` par instance.
 - **Pièges** : service gratuit, non officiel, au quota partagé : une requête par jour à une heure propre au compteur, une seconde vers 14 h si la veille manque, aucune de plus au redémarrage (sauf au tout premier). Une mesure manquante écarte son heure et son jour. Les heures sont locales et nomment la fin de la mesure ; au passage à l'heure d'hiver, la même heure revient deux fois. Un jeton refusé arrête le pilote jusqu'à l'intervention d'un humain.
 - **Sans courbe horaire** : quand Enedis répond 404 à la courbe de charge (« la sous-ressource demandée n'existe pas »), la même relève demande la consommation quotidienne (`consommation_quotidienne`) sur 31 jours, pour que les trous se comblent : `last_day` et `last_day_kwh` avancent, `last_day_peak` devient inconnu, et `hours` reçoit chaque jour **entier** (`day`, `to`, `kwh`) : l'enregistreur d'énergie le répartit sur ses heures (23, 24 ou 25) seulement s'il n'a encore aucune heure de ce jour, sans jamais compléter un jour que la courbe a donné en partie. La page Énergie a le bon total du jour, pas sa forme. `last_day` ne recule jamais. L'avertissement le dit, avec le motif d'Enedis. Vu en novembre 2026 sur un compteur dont la collecte horaire était pourtant active. Toute erreur reprend aussi le motif d'Enedis quand la réponse en donne un : une ligne courte, sans numéro de compteur.
+- **Courbe trouée** : quand Enedis sert la courbe mais qu'il y manque des jours (de la date de début jusqu'à l'avant-veille ; la veille n'en est pas un, elle arrive souvent plus tard dans la journée), la même relève demande aussi la consommation quotidienne sur 31 jours. Ces jours arrivent entiers dans `hours`, `last_day` avance jusqu'au dernier jour reçu (sans pic s'il vient du total quotidien), et l'avertissement nomme les jours sans courbe. Si la consommation quotidienne échoue, la courbe reçue est gardée et l'avertissement le dit ; seul un jeton refusé arrête la relève. Vu en décembre 2026 : la courbe revenue après un mois de 404, mais avec des jours manquants puis plus rien après une date, alors que l'espace client montrait chaque jour.
 - **Tests** : `src/model.rs` sur `integrations/enedis/fixtures/`, plus les changements d'heure, les mesures absurdes, le calendrier des requêtes, la réponse quotidienne et le motif d'un refus.
 
 ## `grdf` : compteur gaz Gazpar par l'espace client GRDF (`crates/moli-grdf`)
@@ -1725,7 +1780,7 @@ hosts = ["192.168.1.x"]   # adresses interrogées directement
 
   Sans `hosts` et avec `discovery = false`, la configuration est refusée.
 - **Secrets** : aucun.
-- **Ce que le pilote croit** : le protocole n'a aucune authentification (tout appareil du réseau peut piloter les ampoules, le pilote n'y peut rien). Une réponse ne compte que venue de l'adresse **et** du port interrogés, avec notre identifiant (aléatoire), la séquence (départ aléatoire) et le numéro de série demandés. Avec `discovery = false`, seules les réponses des adresses de `hosts` comptent à la recherche.
+- **Ce que le pilote croit** : le protocole n'a aucune authentification (tout appareil du réseau peut piloter les ampoules, le pilote n'y peut rien). Une réponse ne compte que venue de l'adresse **et** du port interrogés, avec notre identifiant (aléatoire), la séquence (départ aléatoire) et le numéro de série demandés. À la recherche comptent les adresses de `hosts`, et avec `discovery` celles du réseau privé seulement : une ampoule muette n'est jamais suivie vers une adresse publique, dont la source se falsifie.
 - **Recherche** : `GetService` aux adresses de `hosts` et en diffusion, deux fois, réponses écoutées 0,6 s à chaque fois ; puis chaque minute tant qu'une ampoule manque (aucune connue, publiée avant, adresse de `hosts` muette, ou hors ligne : une ampoule qui passe hors ligne avance la recherche), sinon toutes les 5 min. Ce qu'elle entend est mis en file et traité **une pièce à la fois, entre les ordres** (ordres d'abord, puis la recherche quand elle est due, puis le relevé, puis la file : une file jamais vide ne retient pas la recherche) :
   - **rencontre** d'un numéro nouveau : il doit répondre à un `LightGet` en 2 s (envois à 0, 0,4 et 1,2 s) ; 8 rencontres en attente au plus, **un seul numéro nouveau par adresse et par recherche** (une ampoule a un numéro), un numéro qui ne répond pas n'est pas redemandé avant 5 min ; au-delà de 100 ampoules, les suivantes sont ignorées avec un avertissement ;
   - **déménagement** : une ampoule connue entendue ailleurs n'y est adoptée que si elle **ne répond plus** à son adresse (`LightGet` avec renvois, 2 s : un datagramme perdu ne suffit pas) et répond à la nouvelle ; une ampoule qui répond ne peut pas être détournée (ligne `lifx found at a new address` dans les traces) ;
@@ -1760,7 +1815,7 @@ hosts = ["192.168.1.x"]   # adresses interrogées directement
   Sans `hosts` et avec `discovery = false`, la configuration est refusée.
 - **Secrets** : aucun.
 - **Le port 4002** : les lumières ne répondent qu'à lui, le pilote l'ouvre donc tel quel. Une seule instance `govee` par machine et aucun autre programme à l'écoute de ce port ; sinon le pilote échoue avec un message qui le dit et le superviseur réessaie. En conteneur : réseau de l'hôte.
-- **Ce que le pilote croit** : l'API n'a aucune authentification (tout appareil du réseau peut piloter les lumières), ses réponses n'ont pas de numéro de requête et `devStatus` ne porte pas l'identifiant de la lumière. Une réponse est donc rattachée à une lumière par **l'adresse d'où vient le datagramme** (jamais celle écrite dans le `scan`). Avec `discovery = false`, seules les réponses des adresses de `hosts` comptent à la recherche. Une lumière qui répond n'est jamais déplacée par un `scan` portant son identifiant, et une adresse n'est donnée à une autre lumière que si celle qui la tenait est muette (elle reste alors sans adresse jusqu'à ce qu'on l'entende ailleurs).
+- **Ce que le pilote croit** : l'API n'a aucune authentification (tout appareil du réseau peut piloter les lumières), ses réponses n'ont pas de numéro de requête et `devStatus` ne porte pas l'identifiant de la lumière. Une réponse est donc rattachée à une lumière par **l'adresse d'où vient le datagramme** (jamais celle écrite dans le `scan`). À la recherche comptent les adresses de `hosts`, et avec `discovery` celles du réseau privé seulement. Une lumière qui répond n'est jamais déplacée par un `scan` portant son identifiant, et une adresse n'est donnée à une autre lumière que si celle qui la tenait est muette (elle reste alors sans adresse jusqu'à ce qu'on l'entende ailleurs).
 - **Recherche** : au démarrage (une seconde d'écoute, deux fois si rien ne répond, avant de dire prêt ou en attente), puis chaque minute tant qu'une lumière manque (aucune connue, publiée avant, hors ligne, sans adresse, adresse de `hosts` muette), sinon toutes les 5 min. Une lumière nouvelle est publiée hors ligne, interrogée aussitôt, et passe en ligne à son premier état.
 - **Relevés** : un `devStatus` par lumière et par relevé (5 s), envoyé sans attendre : les réponses arrivent dans la boucle, une lumière muette ne retarde ni les autres ni les ordres. **Hors ligne après 3 relevés sans réponse**, dernières valeurs gardées ; elle reste interrogée et revient à sa première réponse.
 - **Identité** : l'identifiant donné au `scan`, réduit à ses chiffres hexadécimaux. L'API ne donne ni nom ni pièce : `native_name` = « Govee <modèle> (<4 derniers chiffres>) ».
@@ -1770,6 +1825,57 @@ hosts = ["192.168.1.x"]   # adresses interrogées directement
 - **Tests** : aucun ne touche le réseau. Messages comparés à ceux du manuel, les deux fixtures (construites d'après le manuel, **pas des captures**), réponses incomplètes ou farfelues, identifiants ; table des lumières : publication, 3 relevés manqués, retour, ordre refusé à une lumière muette ou trop ancienne, lumière qui répond non déplacée, lumière muette suivie, adresse reprise, `discovery = false`, plafond ; options, ordres bornés, valeurs publiées. **La boucle UDP elle-même (`run`, `Session`) n'est couverte par aucun test.**
 - **Pièges attendus, à confirmer sur du matériel** : multidiffusion filtrée par certains Wi-Fi (donner `hosts`) ; machine à plusieurs interfaces (le `scan` part par la route par défaut) ; `devStatus` peut-être en retard sur un ordre.
 - **Sources** : manuel de l'API locale de Govee ; lus pour comprendre, sans rien copier : `govee-local-api` et l'intégration `govee_light_local` de Home Assistant (Apache-2.0 toutes deux). Aucune donnée reprise, donc rien dans `NOTICE`.
+
+## `wled` : rubans et lampes WLED (`crates/moli-wled`)
+
+- **Couvre** : marche/arrêt, luminosité, couleur, effet. Une instance = un contrôleur WLED (ESP8266 ou ESP32).
+- **Protocole** : 100 % local, API JSON de WLED en HTTP (80), sans compte ni secret. `GET /json/si` (état et description, 5 s entre deux relevés), `GET /json/eff` (les effets, au démarrage puis quand la version ou leur nombre change), `POST /json/state` (les ordres). Une connexion par échange, pas le websocket de WLED : un ESP8266 en accepte très peu à la fois, et sa page et ses applis s'en servent.
+- **Configuration** :
+
+```toml
+[[driver]]
+id = "wled"
+kind = "wled"
+[driver.options]
+host = "192.168.1.x"
+# port = 80
+# mac = "aa:bb:cc:dd:ee:ff"   # pour le retrouver s'il change d'adresse avant d'avoir été vu
+# poll_secs = 5               # 1 à 3600
+# transition_ms = 700         # fondu des ordres de Moli, 0 à 60000 ; défaut : celui du contrôleur
+```
+
+- **Secrets** : aucun. L'API n'a pas d'authentification : tout appareil du réseau peut piloter la lumière.
+- **Identité** : la MAC (`info.mac`). Comme `shelly`, un contrôleur injoignable est cherché ailleurs sur le réseau par sa MAC et suivi ; un autre WLED à son adresse est refusé.
+- **Points** : `on` ✎, `brightness` ✎ (1-100 %), `color` ✎ (`#rrggbb`, si `leds.lc` dit que les LED ont des couleurs), `effect` ✎ (les noms que le contrôleur annonce, sans les numéros réservés `RSVD` ni les doublons), `rssi`. Couleur et effet lus sont ceux du segment principal.
+- **Ordres** : demandés avec `"v": true`, donc WLED répond l'état obtenu, et c'est **lui** qui est publié ; une version qui ne répond que `success` est relue. Une couleur ou un effet va à **tous** les segments en service. Une couleur arrête l'effet (`Solid`) : la plupart des effets dessinent avec une palette et la cacheraient. Régler la luminosité, la couleur ou l'effet allume la lumière.
+- **Pièges** : `503` quand un autre client occupe son seul tampon JSON (un nouvel essai après 0,2 s). Chaque échange est borné à 2 s : un ordre derrière un relevé muet est répondu dans le temps du hub. **Hors ligne après 3 relevés manqués**, puis nouvel essai chaque minute. Un contrôleur garde le nom « WLED » tant que personne ne le change : `native_name` = « WLED <4 derniers chiffres de la MAC> ».
+- **Pas encore** : préréglages, palettes, vitesse et intensité des effets, canal blanc, un appareil par segment, découverte mDNS.
+- **Tests** : lecture des deux captures réelles anonymisées (`integrations/wled/fixtures/`), effets, ordres, segments ; et le pilote entier à travers le hub face à un faux contrôleur sur `127.0.0.1` : état publié d'après la réponse, changement fait ailleurs, `503`, ancienne version, contrôleur muet puis revenu, autre contrôleur refusé.
+
+## `wiz` : lumières et prises WiZ (`crates/moli-wiz`)
+
+- **Couvre** : marche/arrêt, luminosité, température de blanc et couleur selon le module ; les prises n'ont que la marche. Une instance = tous les appareils trouvés (100 au plus).
+- **Protocole** : 100 % local, JSON sur UDP 38899, sans compte ni secret. Un `getPilot` par appareil et par relevé (5 s), `setPilot` pour les ordres, `getSystemConfig` puis `getModelConfig` (ou `getUserConfig`) à la rencontre, reposés à chaque recherche tant qu'ils manquent.
+- **Configuration** :
+
+```toml
+[[driver]]
+id = "wiz"
+kind = "wiz"
+# [driver.options]
+# hosts = ["192.168.1.x"]     # appareils à adresse fixe, ou hors de portée de la diffusion
+# discovery = true            # chercher aussi en diffusion sur le réseau local
+# poll_secs = 5               # 1 à 3600
+```
+
+- **Secrets** : aucun. Le protocole n'a pas d'authentification : tout appareil du réseau peut piloter les lumières.
+- **Identité** : la MAC. Mêmes règles que `lifx` : une réponse ne compte que venue de l'adresse interrogée, avec le numéro de la question et, quand elle en donne une, la bonne MAC ; un appareil n'est suivi ailleurs que s'il est muet à son adresse ; une recherche garde un appareil par adresse et 256 adresses au plus, et hors `hosts` seulement des adresses du réseau privé.
+- **Points** : `on` ✎, `brightness` ✎ (1-100 %, sous 10 % ramené à 10), `color_temp` ✎ (plage annoncée), `color` ✎ (`#rrggbb`, à pleine intensité : la luminosité est à part), `rssi` (toutes les 5 min au plus). `color_temp` est vide tant que la lumière montre une couleur ; `color` et `color_temp` le sont tous les deux pendant une scène de WiZ qui ne dit ni l'un ni l'autre (Océan, Fête…).
+- **Ordres** : renvoyés jusqu'à l'accusé, 4 s au plus et jamais après l'échéance du hub ; publiés seulement après lui. Un refus de l'appareil est définitif, un silence laisse le hub renvoyer un ordre de marche. Pas de relevé pendant 0,7 s après un ordre : l'appareil fond.
+- **Pièges** : l'erreur `-32602` à un `setPilot` vient sans doute d'une appli WiZ qui n'autorise que les commandes locales vérifiées : le message d'erreur dit quoi vérifier. **Hors ligne après 3 relevés manqués** : les ordres sont alors refusés, et l'appareil est relu tous les 6 relevés, ou dès qu'une recherche (chaque minute) l'entend. Au démarrage, les recherches se suivent de près (3 s, puis le double à chaque fois) : en Wi-Fi, une ampoule en bonne santé peut manquer une diffusion sur deux. WiZ ne donne pas localement le nom choisi dans son appli : `native_name` = « WiZ <4 derniers chiffres de la MAC> ».
+- **Pas encore** : scènes et effets de WiZ, ventilateurs, puissance des prises, changements poussés (`syncPilot`) : un changement fait ailleurs se voit au relevé suivant.
+- **Tests** : captures réelles anonymisées (`integrations/wiz/fixtures/`) ; et le pilote entier à travers le hub face à de faux appareils sur `127.0.0.1` : ordres, accusé perdu, refus, changement fait ailleurs, muet puis revenu, déménagement, fausses réponses, plafond.
+
 ## `igd` : box internet (`crates/moli-igd`)
 
 - **Couvre** : toute passerelle UPnP IGD (Livebox, Freebox…) : connexion, IP publique, durée, débit de ligne. **Lecture seule.**
@@ -2591,6 +2697,9 @@ ni pièce native). Il ne déplace jamais rien. Sans argument : plan à blanc ; `
 | `tapo` | `moli-tapo` | HTTP 80 + KLAP v2 | oui : tout | pas encore (cible : Tapo L530) |
 | `lifx` | `moli-lifx` | UDP 56700 (protocole LAN), diffusion | oui : marche, luminosité, température, couleur (selon le modèle) | LIFX White et Mini W (micrologiciel 3.90) : lecture et ordres ; couleur et température non testées |
 | `govee` | `moli-govee` | UDP 4001/4002/4003 (API locale Govee), multidiffusion | oui : marche, luminosité, couleur, température | pas encore (aucune lumière Govee disponible) |
+| `valetudo` | `moli-valetudo` | MQTT local (Valetudo, convention Homie) | oui : démarrer, pause, arrêt, retour à la base, sonner, aspiration | Xiaomi Mi Robot Vacuum 1re génération (Valetudo 2025.10.1) : lecture et tous les ordres |
+| `wled` | `moli-wled` | API JSON de WLED, HTTP 80 | oui : marche, luminosité, couleur, effet | WLED 16.0.1 sur ESP8266 : lecture et ordres |
+| `wiz` | `moli-wiz` | JSON local, UDP 38899, diffusion | oui : marche, luminosité, température, couleur (selon le module) | ampoules couleur ESP24_SHRGBC_01 (lecture et ordres) et ESP25_SHRGB_01 (lecture seulement) |
 | `shelly` | `moli-shelly` | WebSocket local 80 (JSON-RPC Gen2), notifications poussées, digest SHA-256 | oui : sorties (`on`) | Pro 4PM, Pro 3EM (une phase câblée) : lecture identique à HA au Wh près ; ordre sur une sortie : pas encore |
 | `igd` | `moli-igd` | UPnP IGD (SSDP + SOAP) | non | Livebox |
 | `freebox` | `moli-freebox` | API Freebox OS : HTTP 80 (`api_version`) puis HTTPS 443, autorités de Free | non | Freebox Server v7 (Delta) |

@@ -4,7 +4,7 @@
 import { orderError } from './errors.js';
 import { hub, connect, login, decide, refreshSession } from '../../lib/hub.svelte.js';
 import { t, locale } from '../../lib/i18n.svelte.js';
-import { canWrite, enumChoice, powerPoint, knownDeviceKind, positionPoint, coverOrder, isValve, impulsePoints, alarmPoint, isHeatSource } from './capabilities.js';
+import { canWrite, enumChoice, powerPoint, knownDeviceKind, positionPoint, coverOrder, isValve, isZigbeeClimate, impulsePoints, alarmPoint, isHeatSource } from './capabilities.js';
 import { coverPositionTarget } from './cover-controls.js';
 
 export { hub };
@@ -87,6 +87,22 @@ export async function placeCard(name, on) {
 export async function placeOrder(names) {
   try {
     const res = await fetch('/api/home/cards', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ home: names }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? res.statusText);
+    await reloadLayout();
+    return true;
+  } catch (err) {
+    note(err.message, 'warn');
+    return false;
+  }
+}
+
+/** One of the house's cards deleted (`keep` false) or kept, by a person,
+ *  when an agent asked that it be deleted (`delete_card`). */
+export async function decideCardDeletion(id, keep) {
+  const url = `/api/home/custom/${encodeURIComponent(id)}${keep ? '/keep' : ''}`;
+  try {
+    const res = await fetch(url, { method: keep ? 'POST' : 'DELETE' });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error ?? res.statusText);
     await reloadLayout();
@@ -228,6 +244,24 @@ export function isOn(id, point = null) {
   if (!point && isGroup(d) && d.members?.length) return d.members.some((m) => m !== id && isOn(m));
   const key = point ?? powerKey(d, false);
   return key ? truthy(value(id, key)) : false;
+}
+
+/** What answers a tap at once on the screen: lights and plugs. The rest (an
+ *  alarm, a lock, a television) shows what it says, never what was asked. */
+const AT_ONCE = ['light', 'group', 'plug'];
+
+/** On, as the screen shows it: what was just asked while the device has not
+ *  answered (a Hue room takes a second), then what it says. A refused or
+ *  unanswered order falls back to the truth by itself (`act`). */
+export function shownOn(id, point = null) {
+  const d = device(id);
+  if (!d || d.online === false) return false;
+  if (!AT_ONCE.includes(deviceKind(d))) return isOn(id, point);
+  const key = point ?? powerKey(d);
+  const asked = key ? hub.pending[`${id}/${key}`] : undefined;
+  if (asked !== undefined) return truthy(asked);
+  if (!point && isGroup(d) && d.members?.length) return d.members.some((m) => m !== id && shownOn(m));
+  return isOn(id, point);
 }
 
 /** A light fixture (D12): bulbs and the relay that feeds them as one light. */
@@ -384,7 +418,7 @@ export function deviceKind(d) {
   if (isHeatSource(d)) return 'source';
   // A heat pump, or a heating circuit (the three set points a thermostat or a valve never has together).
   if (has(d, 'compressor_active') || (has(d, 'mode', true) && has(d, 'comfort_temperature') && has(d, 'reduced_temperature'))) return 'heating';
-  if (has(d, 'target_temperature') || (has(d, 'heat_setpoint') && has(d, 'cool_setpoint')) || isValve(d)) return 'climate';
+  if (has(d, 'target_temperature') || (has(d, 'heat_setpoint') && has(d, 'cool_setpoint')) || isValve(d) || isZigbeeClimate(d)) return 'climate';
   if (has(d, 'playing') && has(d, 'volume')) return 'speaker';
   if (positionPoint(d) || coverOrder(d) || has(d, 'percent_control'))
     return 'cover';
@@ -551,7 +585,10 @@ export function toggle(id, label, point = null) {
   const key = point ?? powerKey(d);
   if (!key || !canWrite(d, key)) return;
   const current = value(id, key);
-  const next = typeof current === 'string' ? (truthy(current) ? 'OFF' : 'ON') : !truthy(current);
+  // A second tap before the answer undoes the first: the screen shows it done.
+  const asked = AT_ONCE.includes(deviceKind(d)) ? hub.pending[`${id}/${key}`] : undefined;
+  const on = truthy(asked ?? current);
+  const next = typeof current === 'string' ? (on ? 'OFF' : 'ON') : !on;
   return act(`${id}/${key}`, next, label ?? nameOf(id));
 }
 
@@ -560,7 +597,7 @@ export function switchAll(ids, on, label) {
   for (const id of ids) {
     const d = device(id);
     const key = powerKey(d);
-    if (!key || !canWrite(d, key) || !reachable(id) || isOn(id) === on) continue;
+    if (!key || !canWrite(d, key) || !reachable(id) || shownOn(id) === on) continue;
     act(`${id}/${key}`, typeof value(id, key) === 'string' ? (on ? 'ON' : 'OFF') : on, label);
   }
 }

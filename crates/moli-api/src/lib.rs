@@ -47,6 +47,7 @@ mod bricks;
 pub mod device_setup;
 mod home_edit;
 pub mod home_layout;
+mod matter_admin;
 mod matter_pairing;
 mod outside;
 mod phones;
@@ -243,6 +244,8 @@ fn device_routes() -> Router<Hub> {
 
 /// The house's plan, its phones, its machines, the sky over it, its
 /// calendars.
+// Shyrka: one route more than upstream (PUT /api/home/cards, fork PR #1).
+#[allow(clippy::too_many_lines)]
 fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hub> {
     // The host script writes it next to `home.json`.
     let infra = options
@@ -257,6 +260,16 @@ fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hu
             human_only(post(home_edit::add).delete(home_edit::remove), humans),
         )
         .route("/api/home/cards", human_only(put(home_edit::put), humans))
+        // One of the house's cards deleted, or kept when an agent asked
+        // that it be deleted (`delete_card`): a person's decision.
+        .route(
+            "/api/home/custom/{id}",
+            human_only(delete(home_edit::delete_card), humans),
+        )
+        .route(
+            "/api/home/custom/{id}/keep",
+            human_only(post(home_edit::keep_card), humans),
+        )
         .merge(weather::routes(options.weather.clone()))
         .merge(pantry::routes(options.pantry.clone(), humans))
         // The family's chores, routines, meals, countdowns and own events.
@@ -540,6 +553,19 @@ fn integration_routes(humans: &Arc<session::Sessions>, options: &Options) -> Rou
         .route(
             "/api/integrations/tesla/{instance}/sign-out",
             upload(post(tesla_setup::sign_out), 1024, humans),
+        )
+        .route("/api/integrations/matter/nodes", get(matter_admin::nodes))
+        .route(
+            "/api/integrations/matter/nodes/{node_id}/fabrics",
+            get(matter_admin::fabrics),
+        )
+        .route(
+            "/api/integrations/matter/nodes/{node_id}/forget",
+            upload(post(matter_admin::forget), 1024, humans),
+        )
+        .route(
+            "/api/integrations/matter/nodes/{node_id}/fabrics/{fabric_index}/remove",
+            upload(post(matter_admin::remove_fabric), 1024, humans),
         )
         .merge(overkiz::routes())
         .layer(Extension(Arc::new(matter_pairing::Pairings::default())))

@@ -67,6 +67,10 @@ DELETE /api/integrations/matter/pairings/{id}                    humain non
 GET    /api/integrations/tesla/{instance}                        humain non
 POST   /api/integrations/tesla/{instance}/sign-in                humain non
 POST   /api/integrations/tesla/{instance}/sign-out               humain non
+GET    /api/integrations/matter/nodes                            humain non   # owner: the devices Moli paired itself
+GET    /api/integrations/matter/nodes/{node_id}/fabrics          humain non   # owner: the device's own fabric table
+POST   /api/integrations/matter/nodes/{node_id}/forget           humain non   # owner + fresh code: local record only, nothing sent to the device
+POST   /api/integrations/matter/nodes/{node_id}/fabrics/{fabric_index}/remove humain non # owner + fresh code: removes a stale fabric marked Moli/test vendor
 GET    /api/integrations/tuya-cloud        foyer   non
 PUT    /api/integrations/tuya-cloud        foyer   non
 GET    /api/integrations/overkiz-cloud     humain  non  # owner: independent cloud session status
@@ -147,6 +151,8 @@ GET    /api/home                           foyer   oui
 POST   /api/home/cards/{name}               humain  oui   # a card put on the Accueil (home.json home), journaled
 DELETE /api/home/cards/{name}               humain  oui   # a card taken off the Accueil (home.json home), journaled
 PUT    /api/home/cards                      humain  oui   # the Accueil's whole list in its order (home.json home), journaled
+DELETE /api/home/custom/{id}                 humain  oui   # one of the house's cards deleted (an agent asked, delete_card), journaled
+POST   /api/home/custom/{id}/keep            humain  oui   # an agent's request to delete a card dropped
 GET    /api/system                         foyer   oui
 GET    /api/energy                         foyer   oui
 PUT    /api/energy/price                   foyer   oui   # a person (code) or an owner, checked after the body

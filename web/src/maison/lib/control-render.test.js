@@ -738,6 +738,17 @@ test('a fault is told in words and an unknown state keeps its own', () => {
   assert.match(html, /code 27/);
 });
 
+test('a Valetudo robot on its base is told so, with its own suction words', () => {
+  const points = [...robot().slice(0, 6), point('fan_speed', enumeration('min', 'low', 'max'), true, 'config')];
+  const html = show('VacuumCard', points, { state: 'docked', clean: false, pause: false, battery: 100, fan_speed: 'low' });
+  assert.match(html, /Sur sa base|On its base/);
+  // At its base: start and ring only.
+  assert.equal(orders(html), 2);
+  assert.match(html, /aria-pressed="true"[^>]*>[^<]*(Faible|Low)/);
+  const back = show('VacuumCard', robot(), { state: 'returning', clean: false, pause: false, dock: true, battery: 40 });
+  assert.match(back, /Retour à la base|Going home/);
+});
+
 const valvePoints = (setpointWrite = true, modeWrite = true) => [
   point('occupied_heating_setpoint', { ...number(4, 35, 0.5) }, setpointWrite, 'temperature'),
   point('local_temperature', { type: 'numeric' }, false, 'temperature'),
@@ -754,6 +765,13 @@ test('a Zigbee valve is a climate shown with its measured temperature, setpoint 
   assert.equal(buttons(html).filter((tag) => !tag.includes('class="fold')).length, 5);
   assert.match(html, /aria-pressed="true"[^>]*>Programme/);
   assert.doesNotMatch(html, /class="dial/);
+});
+
+test('a valve card says the name the house gives it, else the device\'s own', () => {
+  const card = (props) => show('ValveCard', valvePoints(), valveValues, {}, props);
+  assert.match(card({ name: 'Bureau' }), /<b class="name[^>]*>Bureau<\/b>/);
+  assert.doesNotMatch(card({ name: 'Bureau' }), /Fixture/);
+  assert.match(card({ name: undefined }), /<b class="name[^>]*>Fixture<\/b>/);
 });
 
 test('a room thermostat says when a valve was turned by hand, and offers to resume the schedule', () => {
@@ -1163,6 +1181,24 @@ test('a filter saved as « climat » before #171 keeps its shutters, a new one d
     store.junk = '{"v":2}';
     assert.deepEqual(filters.loadFilter('junk'), []);
   } finally { delete globalThis.localStorage; }
+});
+
+test('a Zigbee air-conditioner remote stays a climate card and reads its own points', () => {
+  const points = [
+    point('occupied_heating_setpoint', number(7, 30, 0.5)),
+    point('occupied_cooling_setpoint', number(7, 30, 0.5)),
+    point('system_mode', enumeration('off', 'cool', 'heat', 'auto')),
+    point('local_temperature', number(-20, 60, 0.1), false),
+  ];
+  const html = show('ClimateCard', points, { occupied_heating_setpoint: 19, occupied_cooling_setpoint: 24, system_mode: 'cool', local_temperature: 22 });
+  assert.equal(home.deviceKind(hub.devices['fixture:device']), 'climate');
+  assert.match(html, /role="slider"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /24/);
+  // No `on` point: it runs while its mode is not `off`.
+  assert.match(html, /class="clim[^"]*\bon\b/);
+  const off = show('ClimateCard', points, { occupied_heating_setpoint: 19, occupied_cooling_setpoint: 24, system_mode: 'off', local_temperature: 22 });
+  assert.doesNotMatch(off, /class="clim[^"]*\bon\b/);
 });
 
 test('dual setpoints classify without a brand and render independent numeric contracts', () => {
@@ -1754,4 +1790,23 @@ test('the Chauffage page shows each heat source read-only', () => {
   assert.ok(!/Injoignable|Unreachable/.test(html));
   boilerHouse(false);
   assert.match(render(components.Chauffage, { props: {} }).body, /Injoignable|Unreachable/);
+});
+
+test('a lamp shows what was just asked before it answers, and the truth again when the order fails', () => {
+  const lamp = () => show('LightTile', [point('on', { type: 'binary' }, true, 'on_off')], { on: false }, { model: 'Home Assistant light' });
+  assert.match(lamp(), /aria-pressed="false"/);
+  hub.pending['fixture:device/on'] = true;
+  assert.match(lamp(), /aria-pressed="true"/);
+  assert.equal(home.isOn('fixture:device'), false); // the truth is unchanged
+  delete hub.pending['fixture:device/on'];
+  assert.match(lamp(), /aria-pressed="false"/);
+});
+
+test('what is not a light nor a plug never shows an order as done', () => {
+  show('LightTile', [point('on', { type: 'binary' }, true, 'on_off'), point('key', enumeration('Home'))], { on: false }, { model: 'Synthetic television' });
+  const d = hub.devices['fixture:device'];
+  assert.ok(!['light', 'group', 'plug'].includes(home.deviceKind(d)), home.deviceKind(d));
+  hub.pending['fixture:device/on'] = true;
+  assert.equal(home.shownOn('fixture:device'), false);
+  delete hub.pending['fixture:device/on'];
 });

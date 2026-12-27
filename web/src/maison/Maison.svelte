@@ -55,7 +55,7 @@
   import { homeFromQuery, IDLE_CHOICES, readIdle, idleDue, homeAt, sleepDue, anyTrue } from './lib/screen-home.js';
   import CameraTile from './ui/CameraTile.svelte';
 
-  let { route } = $props();
+  let { route, going = route } = $props();
   $effect(() => {
     if (hub.layoutRevision > 0) untrack(() => {void reloadLayout();});
   });
@@ -321,7 +321,7 @@
   }
 
   $effect(() => {
-    void page;
+    void tab;
     void nav;
     void menu.position;
     void menu.shape;
@@ -405,6 +405,8 @@
   }
 
   const page = $derived(route.split('/')[0] ?? '');
+  // The menu's: a tap lights its tab before the page is built.
+  const tab = $derived(going.split('/')[0] ?? '');
   // A page whose brick was switched off (an old link, another screen's
   // choice): back home rather than a page the house turned away.
   $effect(() => {
@@ -436,8 +438,8 @@
         <li animate:flip={{ duration: 320, easing: (x) => 1 - Math.pow(1 - x, 4) }} in:scale={{ start: 0.6, duration: 280 }}>
           <a
             href="#/{item.path}"
-            class:active={page === item.path || (page === 'accueil' && item.path === '')}
-            aria-current={page === item.path ? 'page' : undefined}
+            class:active={tab === item.path || (tab === 'accueil' && item.path === '')}
+            aria-current={tab === item.path ? 'page' : undefined}
             title={menu.shape === 'compact' ? (item.name ?? t(item.label)) : undefined}
           >
             <span class="glyph">
@@ -453,12 +455,12 @@
         <Icon name="palette" size={20} />
         <span class="label">{t('commun.theme_sheet.bouton')}</span>
       </button>
-      <a href="#/systeme" class:active={page === 'systeme'} title={t('commun.nav.systeme_titre')}>
+      <a href="#/systeme" class:active={tab === 'systeme'} title={t('commun.nav.systeme_titre')}>
         <Icon name="branch" size={20} />
         <span class="label">{t('commun.nav.systeme')}</span>
       </a>
       {#if hub.session.atelier !== false}
-        <a class="atelier" href="#/atelier" class:active={page === 'atelier'} title={t('commun.nav.atelier_titre')}>
+        <a class="atelier" href="#/atelier" class:active={tab === 'atelier'} title={t('commun.nav.atelier_titre')}>
           <Icon name="atelier" size={20} />
           <span class="label">{t('commun.nav.atelier')}</span>
         </a>
@@ -516,6 +518,9 @@
       {#await import('./pages/Somfy.svelte') then { default: Somfy }}<Somfy />{/await}
     {:else if page === 'systeme'}
       <Systeme />
+    {:else if page === 'ajouter' && route.startsWith('ajouter/matter/gestion')}
+      <!-- Administering Matter devices: loaded only when visited. -->
+      {#await import('./pages/GererMatter.svelte') then { default: GererMatter }}<GererMatter />{/await}
     {:else if page === 'ajouter' && route.startsWith('ajouter/matter')}
       <!-- Adding a Matter device by its code: loaded only when visited. -->
       {#await import('./pages/AjouterMatter.svelte') then { default: AjouterMatter }}<AjouterMatter />{/await}
@@ -785,7 +790,7 @@
   /* A new page comes in softly instead of snapping. */
   .page-in {
     /* backwards, not both: once in, no transform is left to trap a page's fixed sheets. */
-    animation: page-in 0.32s var(--ease) backwards;
+    animation: page-in 0.18s var(--ease) backwards;
   }
 
   @keyframes page-in {

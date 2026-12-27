@@ -1605,6 +1605,7 @@ const KINDS: &[&str] = &[
     "zigbee",
     "zwave",
     "rfxcom2mqtt",
+    "valetudo",
     "hue",
     "overkiz",
     "dirigera",
@@ -1624,6 +1625,8 @@ const KINDS: &[&str] = &[
     "tapo",
     "lifx",
     "govee",
+    "wled",
+    "wiz",
     "matter",
     "voltalis",
     "ecojoko",
@@ -1887,6 +1890,10 @@ fn build_driver(
         "rfxcom2mqtt" => Arc::new(moli_rfxcom2mqtt::Rfxcom2Mqtt::new(
             config.options.clone().try_into().with_context(context)?,
         )),
+        #[cfg(feature = "valetudo")]
+        "valetudo" => Arc::new(moli_valetudo::Valetudo::new(
+            config.options.clone().try_into().with_context(context)?,
+        )),
         #[cfg(feature = "hue")]
         "hue" => Arc::new(moli_hue::Hue::new(
             config.options.clone().try_into().with_context(context)?,
@@ -1936,6 +1943,10 @@ fn build_driver(
         )?),
         #[cfg(feature = "govee")]
         "govee" => configured_driver(config, moli_govee::Govee::new)?,
+        #[cfg(feature = "wled")]
+        "wled" => configured_driver(config, moli_wled::Wled::new)?,
+        #[cfg(feature = "wiz")]
+        "wiz" => configured_driver(config, moli_wiz::Wiz::new)?,
         #[cfg(feature = "voltalis")]
         "voltalis" => Arc::new(moli_voltalis::Voltalis::new(
             config.options.clone().try_into().with_context(context)?,
