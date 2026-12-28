@@ -16,4 +16,6 @@
 - **Pas encore** : carte, pièces et zones, lavage ou séchage des serpillières à la demande, débit d'eau.
 - `fixtures/` : reconstituées d'après une lecture réelle et les projets cités dans `integration.toml`.
 - **Vérifié** sur un L10s Ultra Gen 2 (`r2469a`, 4.3.9_1642, région `eu`, décembre 2026) : connexion,
-  renouvellement, liste, lecture de l'état. **Pas encore vérifié** : les ordres, les modes, les consommables.
+  renouvellement, liste, état, consommables, faire sonner, vider le bac, les trois modes, démarrer, pause,
+  reprendre, retour à la base. **Pas encore vérifié** : un robot en panne, une session complète (la surface
+  repart de zéro au départ ; entre l'aspiration et le lavage, ce n'est pas observé).

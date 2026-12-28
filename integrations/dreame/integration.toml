@@ -2,7 +2,7 @@
 id = "dreame"
 name = "Aspirateurs robots Dreame (compte Dreamehome)"
 brands = ["Dreame"]
-# Read on a real robot; its orders are not tried yet: see the README.
+# Tried on a real robot: see the README.
 models = ["Dreame L10s Ultra Gen 2 (r2469a)"]
 transport = "https"
 driver = "dreame"
