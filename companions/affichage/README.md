@@ -63,6 +63,13 @@ L'appli « Moli Affichage » ouvre l'affichage tout de suite, sans attendre
 l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme. Tant qu'elle
 n'est pas réglée, elle ouvre les réglages.
 
+Les caméras des pièces protégées ne se montrent qu'à une session humaine. Pour
+qu'un affichage les montre : **Réglages Moli Affichage** › « Code de la maison » ›
+**Ouvrir la session**. L'appli envoie le code une fois à Moli (`POST /api/session`,
+comme le tableau de bord), garde le cookie de session dans son WebView et oublie le
+code. La session vaut 30 jours, pour l'adresse de cette télé seulement ; ensuite,
+recommencer. Changer le code de la maison ferme la session.
+
 Choisir l'économiseur : **Réglages de l'économiseur** dans l'appli, ou par adb quand
 la télé n'a pas cet écran :
 

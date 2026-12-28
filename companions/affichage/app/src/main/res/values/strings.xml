@@ -11,4 +11,12 @@
     <string name="screensaver_settings">Screensaver settings</string>
     <string name="no_settings">This TV has no screensaver settings screen: see the README (adb).</string>
     <string name="unreachable">Moli unreachable, retrying…</string>
+    <string name="code_help">Cameras of protected rooms only show after the house\'s code: it opens a session for this TV (30 days), as on the dashboard. The code is not kept.</string>
+    <string name="code_hint">House code</string>
+    <string name="code_open">Open the session</string>
+    <string name="code_sending">Sending…</string>
+    <string name="code_ok">Session open for 30 days: the protected cameras show.</string>
+    <string name="code_wrong">Wrong code.</string>
+    <string name="code_locked">Too many tries: try again later.</string>
+    <string name="code_failed">Moli unreachable, or no session given: check the address and save first.</string>
 </resources>

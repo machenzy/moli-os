@@ -12,7 +12,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** Local setup: Moli's address and the display's name. Also by adb:
- *  `am start -n org.moli.affichage/.SetupActivity --es baseUrl http://… --es display tele_cuisine`. */
+ *  `am start -n org.moli.affichage/.SetupActivity --es baseUrl http://… --es display tele_cuisine`.
+ *  And the house's code, typed here, for the cameras of protected rooms. */
 public final class SetupActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -66,6 +67,38 @@ public final class SetupActivity extends Activity {
             else startActivity(new Intent(this, PreviewActivity.class));
         });
         form.addView(preview);
+
+        TextView codeHelp = new TextView(this);
+        codeHelp.setText(R.string.code_help);
+        codeHelp.setPadding(0, 32, 0, 0);
+        form.addView(codeHelp);
+
+        EditText code = new EditText(this);
+        code.setHint(R.string.code_hint);
+        code.setSingleLine(true);
+        code.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        form.addView(code);
+
+        Button open = new Button(this);
+        open.setText(R.string.code_open);
+        open.setOnClickListener(v -> {
+            Settings settings = Settings.read(this);
+            String typed = code.getText().toString();
+            if (settings == null || typed.trim().isEmpty()) {
+                status.setText(R.string.invalid);
+                return;
+            }
+            open.setEnabled(false);
+            status.setText(R.string.code_sending);
+            HouseCode.open(settings, typed, outcome -> {
+                open.setEnabled(true);
+                code.setText("");
+                status.setText(outcome == HouseCode.OK ? R.string.code_ok
+                        : outcome == HouseCode.WRONG ? R.string.code_wrong
+                        : outcome == HouseCode.LOCKED ? R.string.code_locked : R.string.code_failed);
+            });
+        });
+        form.addView(open);
 
         Button dreams = new Button(this);
         dreams.setText(R.string.screensaver_settings);
