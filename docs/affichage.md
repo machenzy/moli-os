@@ -79,12 +79,17 @@ ou le chemin de la variable `MOLI_AFFICHAGE_PHOTOS`. Il y cherche les `.jpg`, `.
 `.png` et `.webp` (sous-dossiers compris, sans les dossiers cachés ni `@eaDir` ou
 `#recycle` d'un NAS), relit la liste toutes les dix minutes, et envoie chaque photo
 tournée selon son EXIF et réduite à 1920 × 1080 au plus. La copie réduite est gardée
-dans `<données>/cache/affichage/`. Les photos HEIC (iPhone) ne sont pas lues.
+dans `<données>/cache/affichage/` (les 1 500 plus récentes). Les photos HEIC (iPhone) ne
+sont pas lues, ni celles de plus de 40 Mo ou de 52 millions de pixels.
+
+Réduire une photo de téléphone demande de 50 à 160 Mo de mémoire, le temps de le faire :
+la limite de 128 Mo du `compose.yaml` ne suffit pas. Donnez-en plus au conteneur.
 
 ```yaml
 # compose : un partage du NAS déjà monté sur la machine, en lecture seule
     volumes:
       - /mnt/photos:/photos:ro
+    mem_limit: 512m
 ```
 
 Pour la maison seulement (réseau de la maison ou Access), jamais pour un invité.

@@ -38,6 +38,12 @@ const MAX_HEIGHT: u32 = 1080;
 const QUALITY: u8 = 82;
 /// A photo larger than this (bytes) is not decoded: a scan, a panorama.
 const MAX_FILE: u64 = 40 * 1024 * 1024;
+/// Nor one of more pixels than this: decoding takes three bytes a pixel (more
+/// for a progressive JPEG), in the container's memory limit.
+const MAX_PIXELS: u64 = 52_000_000;
+/// Reduced copies kept (about half a gigabyte): beyond, the oldest go, so a
+/// large collection cannot fill the disk.
+const MAX_KEPT: usize = 1500;
 const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 
 /// The photos folder, its list and the reduced copies.
@@ -120,6 +126,7 @@ impl Photos {
         if let (Some(path), Some(dir)) = (kept, self.0.cache.as_ref()) {
             // A cache that cannot be written only costs the next reduction.
             let _ = std::fs::create_dir_all(dir).and_then(|()| write_atomically(&path, &bytes));
+            prune(dir, MAX_KEPT);
         }
         Some(bytes)
     }
@@ -136,6 +143,25 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension(format!("tmp{nanos}"));
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
+}
+
+/// Keeps the `keep` most recent copies.
+fn prune(dir: &Path, keep: usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut copies: Vec<(SystemTime, PathBuf)> = entries
+        .flatten()
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if copies.len() <= keep {
+        return;
+    }
+    copies.sort();
+    let extra = copies.len() - keep;
+    for (_, path) in copies.into_iter().take(extra) {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 /// A photo's id: the start of the SHA-256 of its path under the folder.
@@ -201,8 +227,11 @@ fn scan(root: &Path) -> Listing {
     listing
 }
 
-/// Turned the right way (EXIF), at most 1920 × 1080, as JPEG.
+/// Turned the right way (EXIF), at most 1920 × 1080, as JPEG. Reduced before it
+/// is turned, and with `thumbnail` (whole numbers) rather than `resize` (a
+/// floating-point copy): half the memory for a phone's photo.
 fn reduce(source: &Path) -> Option<Vec<u8>> {
+    use image::metadata::Orientation;
     use image::{DynamicImage, ImageDecoder, ImageReader};
     if std::fs::metadata(source).ok()?.len() > MAX_FILE {
         return None;
@@ -213,16 +242,23 @@ fn reduce(source: &Path) -> Option<Vec<u8>> {
         .ok()?
         .into_decoder()
         .ok()?;
-    let orientation = decoder.orientation().ok();
-    let mut picture = DynamicImage::from_decoder(decoder).ok()?;
-    if let Some(orientation) = orientation {
-        picture.apply_orientation(orientation);
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return None;
     }
-    let picture = if picture.width() > MAX_WIDTH || picture.height() > MAX_HEIGHT {
-        picture.resize(MAX_WIDTH, MAX_HEIGHT, image::imageops::FilterType::Triangle)
-    } else {
-        picture
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let (max_width, max_height) = match orientation {
+        Orientation::Rotate90
+        | Orientation::Rotate270
+        | Orientation::Rotate90FlipH
+        | Orientation::Rotate270FlipH => (MAX_HEIGHT, MAX_WIDTH),
+        _ => (MAX_WIDTH, MAX_HEIGHT),
     };
+    let mut picture = DynamicImage::from_decoder(decoder).ok()?;
+    if width > max_width || height > max_height {
+        picture = picture.thumbnail(max_width, max_height);
+    }
+    picture.apply_orientation(orientation);
     let mut bytes = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, QUALITY)
         .encode_image(&picture.to_rgb8())
@@ -351,6 +387,38 @@ mod tests {
         assert_eq!((read.width(), read.height()), (640, 480));
         assert!(photos.photo("000000000000000000000000").await.is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_turned_photo_is_reduced_to_the_screen() {
+        let dir = folder();
+        let plain = dir.join("couchee.jpg");
+        jpeg(&plain, 3000, 2000);
+        // The same picture, with an EXIF orientation of 6 (a quarter turn).
+        let bytes = std::fs::read(&plain).unwrap();
+        let exif: &[u8] = &[
+            0xff, 0xe1, 0, 34, b'E', b'x', b'i', b'f', 0, 0, b'M', b'M', 0, 42, 0, 0, 0, 8, 0, 1,
+            0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0,
+        ];
+        let turned = dir.join("debout.jpg");
+        std::fs::write(&turned, [&bytes[..2], exif, &bytes[2..]].concat()).unwrap();
+        let read = image::load_from_memory(&reduce(&turned).unwrap()).unwrap();
+        assert_eq!((read.width(), read.height()), (720, 1080));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_oldest_copies_go_first() {
+        let dir = folder().join("vacances/@eaDir");
+        for (name, age) in [("a", 30), ("b", 20), ("c", 10)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(age))
+                .unwrap();
+        }
+        prune(&dir, 2);
+        assert!(!dir.join("a").exists());
+        assert!(dir.join("b").exists() && dir.join("c").exists());
+        std::fs::remove_dir_all(dir.ancestors().nth(2).unwrap()).unwrap();
     }
 
     #[tokio::test]
