@@ -16,8 +16,11 @@ Une petite appli Android TV qui montre **un affichage de la maison**
 ## Construire
 
 La CI (`.github/workflows/affichage.yml`) tourne à chaque PR qui touche
-`companions/affichage` et à chaque poussée sur `shyrka` (« Run workflow » n'existe
-que pour un fichier présent sur la branche par défaut, ici `main`, miroir de l'amont).
+`companions/affichage` et à chaque poussée sur `shyrka` qui touche ce dossier (« Run
+workflow » n'existe que pour un fichier présent sur la branche par défaut, ici `main`,
+miroir de l'amont). GitHub peut suspendre les Actions d'un fork : si rien ne se lance,
+les réactiver dans l'onglet Actions. L'APK est au bas de la page de l'exécution
+(« Artifacts », `moli-affichage`), pendant 30 jours.
 Elle construit un APK debug, et un APK
 **signé avec une clé fixe** quand le dépôt a ces secrets (Settings › Secrets and
 variables › Actions) :
@@ -60,7 +63,8 @@ Ou depuis la télé : l'appli « Réglages Moli Affichage » dans la liste des a
 l'adresse, le nom, **Enregistrer**, **Aperçu**.
 
 L'appli « Moli Affichage » ouvre l'affichage tout de suite, sans attendre
-l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme. Tant qu'elle
+l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme et **OK** ouvre
+les réglages (certaines télés ne montrent qu'une icône par appli). Tant qu'elle
 n'est pas réglée, elle ouvre les réglages.
 
 Les caméras des pièces protégées ne se montrent qu'à une session humaine. Pour
@@ -68,7 +72,8 @@ qu'un affichage les montre : **Réglages Moli Affichage** › « Code de la mais
 **Ouvrir la session**. L'appli envoie le code une fois à Moli (`POST /api/session`,
 comme le tableau de bord), garde le cookie de session dans son WebView et oublie le
 code. La session vaut 30 jours, pour l'adresse de cette télé seulement ; ensuite,
-recommencer. Changer le code de la maison ferme la session.
+recommencer : la caméra affiche de nouveau « Image indisponible ». Changer le code de
+la maison ferme la session.
 
 Choisir l'économiseur : **Réglages de l'économiseur** dans l'appli, ou par adb quand
 la télé n'a pas cet écran :

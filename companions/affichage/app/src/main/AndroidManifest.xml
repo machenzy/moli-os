@@ -16,7 +16,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".SetupActivity" android:exported="true" android:label="@string/setup_name"
+        <activity android:name=".SetupActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" android:label="@string/setup_name"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

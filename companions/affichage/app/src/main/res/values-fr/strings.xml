@@ -14,6 +14,7 @@
     <string name="code_help">Les caméras des pièces protégées ne s\'affichent qu\'après le code de la maison : il ouvre une session pour cette télé (30 jours), comme sur le tableau de bord. Le code n\'est pas gardé.</string>
     <string name="code_hint">Code de la maison</string>
     <string name="code_open">Ouvrir la session</string>
+    <string name="code_empty">Tapez le code, puis validez.</string>
     <string name="code_sending">Envoi…</string>
     <string name="code_ok">Session ouverte pour 30 jours : les caméras protégées s\'affichent.</string>
     <string name="code_wrong">Code incorrect.</string>
