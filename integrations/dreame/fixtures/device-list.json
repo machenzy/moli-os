@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "data": {
+    "page": {
+      "records": [
+        { "did": "-100000001", "model": "dreame.vacuum.r2469a", "customName": "Robot", "bindDomain": "10000.mt.eu.iot.dreame.tech:19973", "online": true, "battery": 100, "latestStatus": 8 },
+        { "did": "100000002", "model": "dreame.hold.w2306", "customName": "Balai" }
+      ]
+    }
+  }
+}

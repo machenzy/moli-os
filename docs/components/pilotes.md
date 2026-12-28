@@ -859,6 +859,34 @@ host = "192.168.1.x"
   identifiants, plafond, ordres, décision de commande, mot de passe. **La boucle MQTT elle-même
   (`run`) n'est couverte par aucun test.**
 
+## `dreame` : aspirateurs robots Dreame, par le cloud (`crates/moli-dreame`)
+
+- **Couvre** : les robots `dreame.vacuum.*` d'un compte Dreamehome (16 au plus). Un robot sous
+  Valetudo passe par `valetudo`, sans cloud.
+- **Protocole** : HTTPS vers `<region>.iot.dreame.tech:13267`, les requêtes de l'application
+  (non publiées) : jeton OAuth de deux heures renouvelé cinq minutes avant la fin, liste des
+  appareils, puis `sendCommand` (`get_properties`, `set_properties`, `action`) par le serveur du
+  robot (`bindDomain`). Pas de MQTT : son certificat est autosigné, le jeton n'y part pas.
+- **Configuration** : `kind = "dreame"` ; `region` (`eu` par défaut, `us`, `sg`, `ru`, `kr`),
+  `poll_secs` (30, de 15 à 3600). Secrets `username` et `password`, oubliés dès que la session
+  est rangée, ou dès qu'ils sont refusés (réessayés à chaque démarrage, ils pourraient bloquer
+  le compte).
+- **Points** : les clés de la carte robot (`clean`, `pause`, `dock`, `locate`, `state`,
+  `battery`, `fan_speed`, `clean_time`, `clean_area`, `fault`, `detail`), plus `empty_bin`
+  (`Control`), `clean_mode` (`vacuum_then_mop`, `vacuum`, `mop`, `vacuum_and_mop` ; vide quand
+  CleanGenius décide) et ce qui s'use, en % restant, si le robot le dit : `main_brush`,
+  `side_brush`, `filter`, `sensors`, `mop_pad`, `detergent`.
+- **`clean`** reste vrai pendant toute la session, lavage des serpillières et recharge en cours de
+  route compris (la tâche `4.7` le dit). Le code 68 (retirer la serpillière humide) n'est pas une
+  panne.
+- **Silence** : le code 80001 veut dire que le robot n'a pas répondu au cloud à temps. Une
+  lecture sautée ne change rien, quatre de suite le mettent hors ligne ; pour un ordre, le
+  résultat est inconnu et rien n'est renvoyé.
+- **Mode** : deux bits de la propriété `4.23`, les autres sont des réglages de la station, relus
+  juste avant d'écrire. Le codage dépend du modèle : point absent pour un modèle inconnu.
+- **Tests** : `src/cloud.rs` et `src/tests.rs`, sur `integrations/dreame/fixtures/`
+  (reconstituées). La boucle (`run`) n'est couverte par aucun test.
+
 ## `zigbee` : Zigbee natif, clé EZSP (`crates/moli-zigbee`)
 
 - **Couvre** (phases 1 à 3, essayées sur une clé ZBDongle-E et une ampoule Innr RB 287 C ;
@@ -2698,6 +2726,7 @@ ni pièce native). Il ne déplace jamais rien. Sans argument : plan à blanc ; `
 | `lifx` | `moli-lifx` | UDP 56700 (protocole LAN), diffusion | oui : marche, luminosité, température, couleur (selon le modèle) | LIFX White et Mini W (micrologiciel 3.90) : lecture et ordres ; couleur et température non testées |
 | `govee` | `moli-govee` | UDP 4001/4002/4003 (API locale Govee), multidiffusion | oui : marche, luminosité, couleur, température | pas encore (aucune lumière Govee disponible) |
 | `valetudo` | `moli-valetudo` | MQTT local (Valetudo, convention Homie) | oui : démarrer, pause, arrêt, retour à la base, sonner, aspiration | Xiaomi Mi Robot Vacuum 1re génération (Valetudo 2025.10.1) : lecture et tous les ordres |
+| `dreame` | `moli-dreame` | HTTPS, cloud Dreamehome | oui : démarrer, pause, arrêt, retour à la base, sonner, vider le bac, aspiration, mode | Dreame L10s Ultra Gen 2 : connexion et lecture ; ordres pas encore |
 | `wled` | `moli-wled` | API JSON de WLED, HTTP 80 | oui : marche, luminosité, couleur, effet | WLED 16.0.1 sur ESP8266 : lecture et ordres |
 | `wiz` | `moli-wiz` | JSON local, UDP 38899, diffusion | oui : marche, luminosité, température, couleur (selon le module) | ampoules couleur ESP24_SHRGBC_01 (lecture et ordres) et ESP25_SHRGB_01 (lecture seulement) |
 | `shelly` | `moli-shelly` | WebSocket local 80 (JSON-RPC Gen2), notifications poussées, digest SHA-256 | oui : sorties (`on`) | Pro 4PM, Pro 3EM (une phase câblée) : lecture identique à HA au Wh près ; ordre sur une sortie : pas encore |

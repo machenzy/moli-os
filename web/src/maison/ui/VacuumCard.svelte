@@ -34,6 +34,11 @@
     error: 'panne',
     moving: 'deplacement',
     manual_control: 'manuel',
+    // Dreame, and its station.
+    washing_mop: 'lavage',
+    drying_mop: 'sechage',
+    emptying: 'vidage',
+    updating: 'mise_a_jour',
   };
   const SUCTION = ['quiet', 'gentle', 'normal', 'strong', 'auto', 'max', 'off', 'min', 'low', 'medium', 'high', 'turbo'];
 
@@ -43,7 +48,7 @@
   const started = $derived(value(id, 'clean') === true);
   const paused = $derived(value(id, 'pause') === true);
   const cleaning = $derived(started && !paused);
-  const atBase = $derived(word === 'charge' || word === 'charge_finie' || word === 'base');
+  const atBase = $derived(['charge', 'charge_finie', 'base', 'lavage', 'sechage', 'vidage'].includes(word));
   const fault = $derived(value(id, 'fault') === true);
   const area = $derived(value(id, 'clean_area'));
   const seconds = $derived(value(id, 'clean_time'));
@@ -51,6 +56,11 @@
   const battery = $derived(value(id, 'battery'));
   const suction = $derived(value(id, 'fan_speed'));
   const speeds = $derived(writableChoices(d, 'fan_speed'));
+  const mode = $derived(value(id, 'clean_mode'));
+  // Both at once: only shown when the robot is set so, to keep the choice simple.
+  const modes = $derived(writableChoices(d, 'clean_mode').filter((m) => m !== 'vacuum_and_mop' || m === mode));
+  const MODES = ['vacuum_then_mop', 'vacuum', 'mop', 'vacuum_and_mop'];
+  const modeName = (m) => (MODES.includes(m) ? t(`maison.robot.mode.${m}`) : m);
   const speedName = (speed) => (SUCTION.includes(speed) ? t(`maison.robot.aspiration.${speed}`) : speed);
 </script>
 
@@ -83,10 +93,20 @@
     {#if !atBase && canWrite(d, 'dock')}
       <button onclick={() => act(`${id}/dock`, true, t('maison.robot.base'))}><Icon name="home" size={20} />{t('maison.robot.base')}</button>
     {/if}
+    {#if !started && atBase && canWrite(d, 'empty_bin')}
+      <button disabled={value(id, 'empty_bin') === true} onclick={() => act(`${id}/empty_bin`, true, t('maison.robot.vider'))}><Icon name="trash" size={20} />{t('maison.robot.vider')}</button>
+    {/if}
     {#if canWrite(d, 'locate')}
       <button onclick={() => act(`${id}/locate`, true, t('maison.robot.sonner'))}><Icon name="bell" size={20} />{t('maison.robot.sonner')}</button>
     {/if}
   </div>
+  {#if modes.length}
+    <div class="speeds" role="group" aria-label={t('maison.robot.mode')}>
+      {#each modes as m (m)}
+        <button class:on={m === mode} aria-pressed={m === mode} onclick={() => m !== mode && act(`${id}/clean_mode`, m, t('maison.robot.mode'))}>{modeName(m)}</button>
+      {/each}
+    </div>
+  {/if}
   {#if speeds.length}
     <div class="speeds" role="group" aria-label={t('maison.robot.aspiration')}>
       {#each speeds as speed (speed)}

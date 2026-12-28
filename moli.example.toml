@@ -445,6 +445,16 @@ base_topic = "zigbee2mqtt"
 # poll_idle_s = 600                                # éveillée et au repos (branchée sans charge y compris)
 # poll_asleep_s = 3600                             # endormie
 
+# Dreame robot vacuums, through the Dreamehome cloud. Needs the master key; the account is given once to the
+# vault (`moli-os secrets set dreame username`, then `password`). See integrations/dreame/onboarding.md.
+# [[driver]]
+# id = "dreame"
+# kind = "dreame"
+#
+# [driver.options]
+# region = "eu"
+# poll_secs = 30
+
 # Segway Navimow robotic mowers, through Navimow's cloud. Signed in from the dashboard (System → Navimow
 # account); needs the master key (the session is kept in the vault). See integrations/navimow/onboarding.md.
 # [[driver]]

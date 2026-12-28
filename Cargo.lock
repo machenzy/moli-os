@@ -1865,6 +1865,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "moli-dreame"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "http",
+ "http-body-util",
+ "md-5",
+ "moli-core",
+ "moli-i18n",
+ "moli-net",
+ "moli-runtime",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "moli-ecojoko"
 version = "0.1.0"
 dependencies = [
@@ -2387,6 +2406,7 @@ dependencies = [
  "moli-core",
  "moli-demo",
  "moli-dirigera",
+ "moli-dreame",
  "moli-ecojoko",
  "moli-enedis",
  "moli-energy",

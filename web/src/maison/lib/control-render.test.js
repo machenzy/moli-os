@@ -749,6 +749,19 @@ test('a Valetudo robot on its base is told so, with its own suction words', () =
   assert.match(back, /Retour à la base|Going home/);
 });
 
+test('a Dreame robot empties its bin at its station and offers three modes', () => {
+  const points = [...robot(), point('empty_bin', { type: 'binary' }, true, 'control'), point('clean_mode', enumeration('vacuum_then_mop', 'vacuum', 'mop', 'vacuum_and_mop'), true, 'config')];
+  const values = { state: 'drying_mop', clean: false, pause: false, battery: 100, clean_mode: 'vacuum_then_mop' };
+  const html = show('VacuumCard', points, values);
+  assert.match(html, /Séchage|Drying/);
+  assert.match(html, /Vider le bac|Empty the bin/);
+  assert.match(html, /aria-pressed="true"[^>]*>[^<]*(Aspirer puis laver|Vacuum, then mop)/);
+  assert.doesNotMatch(html, /ensemble|together/);
+  const cleaning = show('VacuumCard', points, { ...values, state: 'cleaning', clean: true, clean_mode: 'vacuum_and_mop' });
+  assert.doesNotMatch(cleaning, /Vider le bac|Empty the bin/);
+  assert.match(cleaning, /ensemble|together/);
+});
+
 const valvePoints = (setpointWrite = true, modeWrite = true) => [
   point('occupied_heating_setpoint', { ...number(4, 35, 0.5) }, setpointWrite, 'temperature'),
   point('local_temperature', { type: 'numeric' }, false, 'temperature'),

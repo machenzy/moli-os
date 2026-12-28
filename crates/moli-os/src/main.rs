@@ -1606,6 +1606,7 @@ const KINDS: &[&str] = &[
     "zwave",
     "rfxcom2mqtt",
     "valetudo",
+    "dreame",
     "hue",
     "overkiz",
     "dirigera",
@@ -1972,6 +1973,8 @@ fn build_driver(
         "solcast" => configured_driver(config, moli_solcast::Solcast::new)?,
         #[cfg(feature = "proxmox")]
         "proxmox" => configured_driver(config, moli_proxmox::Proxmox::new)?,
+        #[cfg(feature = "dreame")]
+        "dreame" => configured_driver(config, moli_dreame::Dreame::new)?,
         #[cfg(feature = "navimow")]
         "navimow" => configured_driver(config, moli_navimow::Navimow::new)?,
         #[cfg(feature = "vicare")]

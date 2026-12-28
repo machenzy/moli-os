@@ -1,0 +1,18 @@
+{
+  "code": 0,
+  "data": {
+    "id": 1,
+    "result": [
+      { "siid": 2, "piid": 1, "code": 0, "value": 8 },
+      { "siid": 2, "piid": 2, "code": 0, "value": 68 },
+      { "siid": 3, "piid": 1, "code": 0, "value": 100 },
+      { "siid": 4, "piid": 2, "code": 0, "value": 74 },
+      { "siid": 4, "piid": 3, "code": 0, "value": 52 },
+      { "siid": 4, "piid": 4, "code": 0, "value": 2 },
+      { "siid": 4, "piid": 7, "code": 0, "value": 0 },
+      { "siid": 4, "piid": 23, "code": 0, "value": 5123 },
+      { "siid": 4, "piid": 50, "code": 0, "value": "[{\"k\":\"SmartHost\",\"v\":0},{\"k\":\"AutoDry\",\"v\":1}]" },
+      { "siid": 20, "piid": 1, "code": -1 }
+    ]
+  }
+}
