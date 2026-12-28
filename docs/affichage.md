@@ -60,7 +60,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `slideshow.seconds` | durée de chaque photo (5 à 3 600) | 30 |
 | `slideshow.shuffle` | ordre aléatoire | `false` |
 | `slideshow.size` | part de la largeur : `small` (40 %), `medium` (50 %), `large` (60 %) | `large` |
-| `slideshow.source` | adresse d'un service photos sur le réseau de la maison, qui sert `photos.json` (`{ "photos": ["/a.jpg", …] }`) avec l'en-tête CORS ; sinon celle donnée à l'écran par `&photos=` | aucune |
+| `slideshow.source` | `"moli"` : les photos d'un dossier que Moli sert lui-même (voir plus bas) ; ou l'adresse d'un service photos sur le réseau de la maison, qui sert `photos.json` (`{ "photos": ["/a.jpg", …] }`) avec l'en-tête CORS ; sinon celle donnée à l'écran par `&photos=` | aucune |
 
 Les cartes prennent la hauteur qui reste sous l'en-tête et les alertes, au-dessus des
 annonces : un affichage ne défile pas. Une caméra montre son image entière dans la
@@ -71,6 +71,23 @@ ouvre le premier par ordre alphabétique.
 
 Les réglages d'écran habituels s'ajoutent à l'adresse : `&veille=10&presence=…`
 met l'écran au noir quand personne n'est là.
+
+## Photos servies par Moli (`slideshow.source: "moli"`)
+
+Moli sert les photos d'un dossier monté en lecture seule dans son conteneur : `/photos`,
+ou le chemin de la variable `MOLI_AFFICHAGE_PHOTOS`. Il y cherche les `.jpg`, `.jpeg`,
+`.png` et `.webp` (sous-dossiers compris, sans les dossiers cachés ni `@eaDir` ou
+`#recycle` d'un NAS), relit la liste toutes les dix minutes, et envoie chaque photo
+tournée selon son EXIF et réduite à 1920 × 1080 au plus. La copie réduite est gardée
+dans `<données>/cache/affichage/`. Les photos HEIC (iPhone) ne sont pas lues.
+
+```yaml
+# compose : un partage du NAS déjà monté sur la machine, en lecture seule
+    volumes:
+      - /mnt/photos:/photos:ro
+```
+
+Pour la maison seulement (réseau de la maison ou Access), jamais pour un invité.
 
 ## Alertes de la maison (`alerts`, `battery_warning`)
 

@@ -40,6 +40,8 @@ export const displayName = (text) => (typeof text === 'string' && /^[a-z0-9][a-z
 /** Where the photos come from: the address of a photo service on the house's
  *  network (`<source>/photos.json`), as for the wall (`&photos=`), or ''. */
 export function photoSource(text) {
+  // « moli » : the folder Moli serves itself (MOLI_AFFICHAGE_PHOTOS, /photos).
+  if (typeof text === 'string' && text.trim() === 'moli') return '/api/affichage';
   const u = typeof text === 'string' ? text.trim().replace(/\/+$/, '') : '';
   return /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)(:\d{1,5})?$/i.test(u)
     ? u

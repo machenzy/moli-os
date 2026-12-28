@@ -18,6 +18,7 @@
 
 mod access;
 pub mod admin_key;
+mod affichage_photos;
 mod assets;
 mod assistant;
 mod automations;
@@ -254,6 +255,13 @@ fn house_routes(humans: &Arc<session::Sessions>, options: &Options) -> Router<Hu
         .and_then(std::path::Path::parent)
         .map(|dir| dir.join("infra.json"));
     Router::new()
+        // Shyrka : the photos of a display's slideshow.
+        .merge(affichage_photos::routes(
+            options
+                .home_path
+                .as_deref()
+                .and_then(std::path::Path::parent),
+        ))
         // Which of the house's cards the Accueil shows (home.json `home`).
         .route(
             "/api/home/cards/{name}",

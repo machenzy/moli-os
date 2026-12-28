@@ -115,6 +115,8 @@ md-5 = "0.11"
 libc = "0.2"
 jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
 ring = "0.17"
+# Shyrka : les photos des affichages, réduites (crates/moli-api/src/affichage_photos.rs).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # Moli's ADB key (RSA, the TV's format): already in the tree through x509-parser.
 num-bigint = "0.5"
 num-traits = "0.2"
