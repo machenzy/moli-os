@@ -96,3 +96,9 @@ test('the newest sentence a speaker says aloud', () => {
   assert.equal(lastSpoken(devices, 20), null);
   assert.equal(lastSpoken(null), null);
 });
+
+test('« moli » : the photos Moli serves itself', () => {
+  assert.equal(photoSource('moli'), '/api/affichage');
+  assert.equal(photoSource(' moli '), '/api/affichage');
+  assert.equal(photoSource('https://example.com'), '');
+});

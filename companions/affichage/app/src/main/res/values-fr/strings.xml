@@ -11,4 +11,12 @@
     <string name="screensaver_settings">Réglages de l\'économiseur</string>
     <string name="no_settings">Cette télé n\'a pas d\'écran de réglage de l\'économiseur : voir le README (adb).</string>
     <string name="unreachable">Moli injoignable, nouvel essai…</string>
+    <string name="code_help">Les caméras des pièces protégées ne s\'affichent qu\'après le code de la maison : il ouvre une session pour cette télé (30 jours), comme sur le tableau de bord. Le code n\'est pas gardé.</string>
+    <string name="code_hint">Code de la maison</string>
+    <string name="code_open">Ouvrir la session</string>
+    <string name="code_sending">Envoi…</string>
+    <string name="code_ok">Session ouverte pour 30 jours : les caméras protégées s\'affichent.</string>
+    <string name="code_wrong">Code incorrect.</string>
+    <string name="code_locked">Trop d\'essais : réessayez plus tard.</string>
+    <string name="code_failed">Moli injoignable, ou aucune session donnée : vérifiez l\'adresse et enregistrez d\'abord.</string>
 </resources>
