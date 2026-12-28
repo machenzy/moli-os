@@ -31,7 +31,7 @@ use crate::caller::Caller;
 
 const DEFAULT_DIR: &str = "/photos";
 const RESCAN: Duration = Duration::from_secs(600);
-const MAX_PHOTOS: usize = 20_000;
+const MAX_PHOTOS: usize = 50_000;
 const MAX_DEPTH: usize = 8;
 const MAX_WIDTH: u32 = 1920;
 const MAX_HEIGHT: u32 = 1080;
