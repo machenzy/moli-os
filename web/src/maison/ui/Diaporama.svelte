@@ -10,6 +10,11 @@
    *  en fondu, toutes les `seconds` secondes. */
   let { source = '', mode = 'mosaic', seconds = 30, shuffle = false, title = '' } = $props();
 
+  /** Black kept all around the photos, so that none touches the edge of the
+   *  screen nor the cards beside it: 10 pixels of a full-HD screen, whatever
+   *  the width the browser announces (a TV may say 960). */
+  const margin = () => window.innerWidth / 192;
+
   let width = $state(0);
   let height = $state(0);
   let stages = $state([{ frames: [], shown: false }, { frames: [], shown: false }]);
@@ -54,9 +59,10 @@
         const images = (await Promise.allSettled(picked.map(load))).filter((r) => r.status === 'fulfilled').map((r) => r.value);
         if (closed) return;
         if (!images.length) throw new Error('no photo');
-        const layout = choosePhotoLayout(images, Math.max(width, 1), Math.max(height, 1), 12);
+        const m = margin();
+        const layout = choosePhotoLayout(images, Math.max(width - 2 * m, 1), Math.max(height - 2 * m, 1), 12);
         // The shown composition stays until the next one is loaded.
-        stages[front] = { frames: layout.frames.map((f) => ({ src: f.photo.src, x: f.x, y: f.y, w: f.w, h: f.h })), shown: true };
+        stages[front] = { frames: layout.frames.map((f) => ({ src: f.photo.src, x: f.x + m, y: f.y + m, w: f.w, h: f.h })), shown: true };
         stages[1 - front].shown = false;
         front = 1 - front;
         at = (at + wanted) % urls.length;
@@ -101,7 +107,7 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: #0b0d12;
+    background: #000;
   }
 
   .composition {
