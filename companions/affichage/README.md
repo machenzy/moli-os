@@ -63,7 +63,8 @@ Ou depuis la télé : l'appli « Réglages Moli Affichage » dans la liste des a
 l'adresse, le nom, **Enregistrer**, **Aperçu**.
 
 L'appli « Moli Affichage » ouvre l'affichage tout de suite, sans attendre
-l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme. Tant qu'elle
+l'économiseur (par exemple à la fin d'un film) ; **Retour** le referme et **OK** ouvre
+les réglages (certaines télés ne montrent qu'une icône par appli). Tant qu'elle
 n'est pas réglée, elle ouvre les réglages.
 
 Les caméras des pièces protégées ne se montrent qu'à une session humaine. Pour
