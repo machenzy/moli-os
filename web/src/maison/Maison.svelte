@@ -377,6 +377,9 @@
               : 'day',
   );
 
+  $effect(() => {
+    home.side = theme;
+  });
   // The theme this screen wears (Porcelaine, one of Moli's, or the house's from
   // home.json): its own choice, else the house's. `theme` above stays the side, day or night.
   let paletteChoice = $state(readPref('maison-palette', ''));
