@@ -20,6 +20,8 @@ export const home = $state({
   notes: [],
   /** theme preference: 'auto' follows daylight */
   theme: readPref('maison-theme', 'auto'),
+  /** the side the screen wears now: 'day' or 'night' (set by the frame) */
+  side: 'day',
   now: Date.now(),
   /** the menu's pages that have something to show (set by the menu) */
   present: [],

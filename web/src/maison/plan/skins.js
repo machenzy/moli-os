@@ -28,6 +28,21 @@ const rooms = (base, over = {}) => ({
   ...over,
 });
 
+/** The « Épuré » model's own colours (model3d.js), day and night: it follows
+ *  the dashboard's side. `heat`: cold, middle, hot. */
+export const MODEL = {
+  day: {
+    cut: '#4a4b50', side: '#c3c4c6', line: '#6d6e73', floor: '#f6f7f8', outside: '#8f9aa5', outsideOpacity: 0.16,
+    hatch: '#c4c9ce', stale: '#e0a070', lit: '#ffdf9e', glass: '#5da3d6', gate: '#9aa3ad', shutter: '#59636e', open: '#f08a3c',
+    heat: ['#7fb8ea', '#eef3f5', '#f4a765'], shadow: 0.16,
+  },
+  night: {
+    cut: '#8794a3', side: '#38434f', line: '#5d6977', floor: '#1d2731', outside: '#8fa3b5', outsideOpacity: 0.1,
+    hatch: '#3d4a57', stale: '#a66f42', lit: '#8a6a2f', glass: '#4f94c8', gate: '#5b6875', shutter: '#a9b4bf', open: '#ff9a4d',
+    heat: ['#2f6fa8', '#3a4a58', '#b96d2c'], shadow: 0.4,
+  },
+};
+
 export const SKINS = {
   plan: {
     wall3d: '#f3f0ea',
@@ -68,6 +83,27 @@ export const SKINS = {
       driveway: '#d6d1c9',
       garage: '#d6d1c9',
     }),
+  },
+  // The flat drawing of « Épuré »: while arranging, and without WebGL.
+  epure: {
+    wall3d: '#c3c4c6',
+    get name() {
+      return t('maison.skin.epure');
+    },
+    bg: '#eef0f2',
+    grid: null,
+    wall: '#4a4b50',
+    window: '#5da3d6',
+    door: '#9aa3ad',
+    label: '#3f444b',
+    sub: '#7d848d',
+    roomLine: 'none',
+    item: '#e6e8ea',
+    itemLine: '#aab0b7',
+    glow: '#ffc457',
+    glowStrength: 0.55,
+    roof: '#9aa3ad',
+    rooms: rooms('#f9fafb', { garden: '#e1e5e8', deck: '#e1e5e8', pool: '#c4dcea', terrace: '#e1e5e8', driveway: '#dcdfe2', void: '#dcdfe2', roof: '#dcdfe2' }),
   },
   blueprint: {
     wall3d: '#2d5b93',

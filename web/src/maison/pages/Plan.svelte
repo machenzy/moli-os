@@ -1,10 +1,12 @@
 <script>
   import { onMount } from 'svelte';
   import Icon from '../ui/Icon.svelte';
-  import { hub, value, nameOf, deviceKind, isOn, toggle, num, note, roomOf, savePref, doorOpen, leak, motion, isGroup, isFixture, unpowered, plantNeeds, helperIcon } from '../lib/home.svelte.js';
+  import { hub, home, value, nameOf, deviceKind, isOn, toggle, num, note, roomOf, savePref, doorOpen, leak, motion, isGroup, isFixture, unpowered, plantNeeds, helperIcon } from '../lib/home.svelte.js';
   import { asHuman, CANCELLED } from '../lib/auto.svelte.js';
   import Drawing from '../plan/Drawing.svelte';
   import House3D from '../plan/House3D.svelte';
+  import Model from '../plan/Model.svelte';
+  import { sensorIcon } from '../plan/vivant.js';
   import { SKINS, SKIN_IDS, ITEMS } from '../plan/skins.js';
   import { spread } from '../plan/geometry.js';
   import FilterChips from '../ui/FilterChips.svelte';
@@ -100,7 +102,10 @@
   // The overview: the drawn floors at one scale, side by side, each at its
   // height on the first (the floor above lines up with the house below).
   const stack = $derived((shown?.floors ?? []).filter((f) => f.size));
-  const overview = $derived(whole && view === '2d' && !editing && stack.length > 1);
+  /** « Épuré »: one model for both views, its own layers (2D while arranging). */
+  let noModel = $state(false);
+  const model = $derived(skinId === 'epure' && !noModel && !editing && Boolean(floor?.size));
+  const overview = $derived(!model && whole && view === '2d' && !editing && stack.length > 1);
   const GAP = 18;
   const scale = $derived.by(() => {
     const width = stack.reduce((t, f) => t + f.size[0], 0);
@@ -112,7 +117,7 @@
     whole = false;
     floorId = id;
   }
-  const in3d = $derived(view === '3d' && !editing && drawn && floor?.size);
+  const in3d = $derived(!model && view === '3d' && !editing && drawn && floor?.size);
   const skinId = $derived(editing ? (draft?.skin ?? 'plan') : SKINS[mySkin] ? mySkin : (plan.skin ?? 'plan'));
   const skin = $derived(SKINS[skinId] ?? SKINS.plan);
 
@@ -150,12 +155,13 @@
     const kind = deviceKind(d);
     if (kind === 'helper') return helperIcon(d);
     if (ICON[kind]) return ICON[kind];
+    const known = sensorIcon(d, kind);
     if (has(d, 'smoke')) return 'fire';
     if (has(d, 'water_leak') || has(d, 'watersensor_state')) return 'water';
     if (has(d, 'contact') || has(d, 'doorcontact_state')) return 'door';
     if (has(d, 'occupancy') || has(d, 'motion') || has(d, 'pir')) return 'motion';
     if (has(d, 'temperature') || has(d, 'temp_current') || has(d, 'va_temperature')) return 'thermometer';
-    return 'info';
+    return known ?? 'info';
   }
 
   /** A short reading next to the token (sensors). */
@@ -445,6 +451,25 @@
   {/if}
 {/snippet}
 
+{#snippet skinRow()}
+  {#if floor?.size}
+    <div class="skins" role="radiogroup" aria-label={t('maison.plan.habillage_plan')}>
+      {#if !editing && !model}
+        <span class="views">
+          <button class:active={view === '2d'} onclick={() => chooseView('2d')} aria-pressed={view === '2d'}>2D</button>
+          <button class:active={view === '3d'} onclick={() => chooseView('3d')} aria-pressed={view === '3d'}>3D</button>
+        </span>
+      {/if}
+      <span class="muted small">{editing ? t('maison.plan.habillage_maison') : t('maison.plan.habillage')}</span>
+      {#each SKIN_IDS as id (id)}
+        <button role="radio" aria-checked={skinId === id} class:active={skinId === id} onclick={() => chooseSkin(id)}>
+          <i style="background:{SKINS[id].bg}; border-color:{SKINS[id].wall}"></i>{SKINS[id].name}
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <svelte:window bind:innerHeight={ih} />
 
 <div class="plan" data-unsaved={editing || undefined}>
@@ -463,9 +488,9 @@
     </div>
   </header>
 
-  {#if shown?.floors.length}
+  {#if shown?.floors.length && !(model && shown.floors.length === 1)}
     <div class="floors" role="tablist">
-      {#if stack.length > 1 && view === '2d' && !editing}
+      {#if stack.length > 1 && !model && view === '2d' && !editing}
         <button role="tab" aria-selected={overview} class:active={overview} onclick={() => (whole = true)}>{t('maison.plan.toute_maison')}</button>
       {/if}
       {#each shown.floors as f (f.id)}
@@ -474,26 +499,11 @@
     </div>
   {/if}
 
-  {#if floor && !editing}
+  {#if floor && !editing && !model}
     <FilterChips devices={(overview ? stack : [floor]).flatMap((f) => f.devices).map((s) => hub.devices[s.id]).filter(Boolean)} bind:filter key="plan-filter" />
   {/if}
 
-  {#if floor?.size}
-    <div class="skins" role="radiogroup" aria-label={t('maison.plan.habillage_plan')}>
-      {#if !editing}
-        <span class="views">
-          <button class:active={view === '2d'} onclick={() => chooseView('2d')} aria-pressed={view === '2d'}>2D</button>
-          <button class:active={view === '3d'} onclick={() => chooseView('3d')} aria-pressed={view === '3d'}>3D</button>
-        </span>
-      {/if}
-      <span class="muted small">{editing ? t('maison.plan.habillage_maison') : t('maison.plan.habillage')}</span>
-      {#each SKIN_IDS as id (id)}
-        <button role="radio" aria-checked={skinId === id} class:active={skinId === id} onclick={() => chooseSkin(id)}>
-          <i style="background:{SKINS[id].bg}; border-color:{SKINS[id].wall}"></i>{SKINS[id].name}
-        </button>
-      {/each}
-    </div>
-  {/if}
+  {#if !model}{@render skinRow()}{/if}
 
   {#if editing && floor?.size}
     <div class="tools">
@@ -552,6 +562,10 @@
             </div>
           {/each}
         </div>
+      {:else if model}
+        {#key floor.id}
+          <Model {floor} {pinnable} night={home.side === 'night'} token={spotBody} ontap={() => (opened = null)} onfail={() => (noModel = true)} />
+        {/key}
       {:else if in3d}
         <House3D plan={shown} floorId={floor.id} {skin} {keep} ontap={tap3d} />
       {:else if floor.size}
@@ -592,6 +606,8 @@
       {/if}
     </div>
   {/if}
+
+  {#if model}{@render skinRow()}{/if}
 </div>
 
 <style>

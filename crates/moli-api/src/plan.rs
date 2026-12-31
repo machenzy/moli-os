@@ -42,7 +42,7 @@ const MAX_POINTS: usize = 64;
 const MAX_SIDE_CM: f64 = 10_000.0;
 
 /// How the dashboard may draw a drawn floor.
-const SKINS: &[&str] = &["plan", "blueprint", "nuit", "aquarelle", "reel"];
+const SKINS: &[&str] = &["plan", "epure", "blueprint", "nuit", "aquarelle", "reel"];
 /// What a room's floor is made of (the « Réel » skin draws it).
 const FLOOR_KINDS: &[&str] = &[
     "tile",
