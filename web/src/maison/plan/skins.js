@@ -44,6 +44,27 @@ export const MODEL = {
 };
 
 export const SKINS = {
+  // The flat drawing of « Épuré »: while arranging, and without WebGL.
+  epure: {
+    wall3d: '#c3c4c6',
+    get name() {
+      return t('maison.skin.epure');
+    },
+    bg: '#eef0f2',
+    grid: null,
+    wall: '#4a4b50',
+    window: '#5da3d6',
+    door: '#9aa3ad',
+    label: '#3f444b',
+    sub: '#7d848d',
+    roomLine: 'none',
+    item: '#e6e8ea',
+    itemLine: '#aab0b7',
+    glow: '#ffc457',
+    glowStrength: 0.55,
+    roof: '#9aa3ad',
+    rooms: rooms('#f9fafb', { garden: '#e1e5e8', deck: '#e1e5e8', pool: '#c4dcea', terrace: '#e1e5e8', driveway: '#dcdfe2', void: '#dcdfe2', roof: '#dcdfe2' }),
+  },
   plan: {
     wall3d: '#f3f0ea',
     get name() {
@@ -83,27 +104,6 @@ export const SKINS = {
       driveway: '#d6d1c9',
       garage: '#d6d1c9',
     }),
-  },
-  // The flat drawing of « Épuré »: while arranging, and without WebGL.
-  epure: {
-    wall3d: '#c3c4c6',
-    get name() {
-      return t('maison.skin.epure');
-    },
-    bg: '#eef0f2',
-    grid: null,
-    wall: '#4a4b50',
-    window: '#5da3d6',
-    door: '#9aa3ad',
-    label: '#3f444b',
-    sub: '#7d848d',
-    roomLine: 'none',
-    item: '#e6e8ea',
-    itemLine: '#aab0b7',
-    glow: '#ffc457',
-    glowStrength: 0.55,
-    roof: '#9aa3ad',
-    rooms: rooms('#f9fafb', { garden: '#e1e5e8', deck: '#e1e5e8', pool: '#c4dcea', terrace: '#e1e5e8', driveway: '#dcdfe2', void: '#dcdfe2', roof: '#dcdfe2' }),
   },
   blueprint: {
     wall3d: '#2d5b93',
@@ -249,6 +249,8 @@ SKINS.reel = {
 };
 
 export const SKIN_IDS = Object.keys(SKINS);
+/** What a house that chose nothing wears: the first of the list. */
+export const SKIN = SKIN_IDS[0];
 
 /** Fixtures one can add to a drawn floor (the server's ITEM_KINDS). */
 // Its back (headboard, backrest, screen) is the top edge; « tourner » turns it.

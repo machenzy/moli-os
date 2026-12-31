@@ -6,10 +6,10 @@ import { area, inside } from './geometry.js';
 
 /** What the plan shows, one at a time. The first is where it starts. */
 export const LAYERS = [
+  { id: 'essentiel', icon: 'home' },
   { id: 'temperature', icon: 'thermometer' },
   { id: 'lumieres', icon: 'light' },
   { id: 'ouvertures', icon: 'door' },
-  { id: 'essentiel', icon: 'home' },
   { id: 'tout', icon: 'map' },
 ];
 

@@ -7,7 +7,7 @@
   import House3D from '../plan/House3D.svelte';
   import Model from '../plan/Model.svelte';
   import { sensorIcon } from '../plan/vivant.js';
-  import { SKINS, SKIN_IDS, ITEMS } from '../plan/skins.js';
+  import { SKIN, SKINS, SKIN_IDS, ITEMS } from '../plan/skins.js';
   import { spread } from '../plan/geometry.js';
   import FilterChips from '../ui/FilterChips.svelte';
   import { keeps, loadFilter } from '../lib/filters.js';
@@ -118,8 +118,8 @@
     floorId = id;
   }
   const in3d = $derived(!model && view === '3d' && !editing && drawn && floor?.size);
-  const skinId = $derived(editing ? (draft?.skin ?? 'plan') : SKINS[mySkin] ? mySkin : (plan.skin ?? 'plan'));
-  const skin = $derived(SKINS[skinId] ?? SKINS.plan);
+  const skinId = $derived(editing ? (draft?.skin ?? SKIN) : SKINS[mySkin] ? mySkin : (plan.skin ?? SKIN));
+  const skin = $derived(SKINS[skinId] ?? SKINS[SKIN]);
 
   function chooseSkin(id) {
     if (editing) {

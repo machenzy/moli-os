@@ -290,14 +290,13 @@
 <style>
   .model {
     display: grid;
-    /* The bar scrolls in its own box, never the page. */
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 
   .stage {
     position: relative;
-    height: clamp(320px, calc(100dvh - 390px), 760px);
+    height: clamp(320px, calc(100dvh - 446px), 760px);
     overflow: hidden;
   }
 
@@ -428,14 +427,8 @@
   .layers,
   .bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .layers::-webkit-scrollbar,
-  .bar::-webkit-scrollbar {
-    display: none;
   }
 
   button {
