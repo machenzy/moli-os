@@ -12,7 +12,7 @@ const KEY = 'moli.accueil';
  *  accueil-cards.js). `wide` ones take the main column, `tiny` ones sit two
  *  abreast on a phone. A `first` one comes at the very top of a screen that
  *  never placed it. */
-export const BLOCKS = accueilCards().map(({ id, wide, tiny, first }) => ({ id, ...(wide && { wide }), ...(tiny && { tiny }), ...(first && { first }) }));
+export const BLOCKS = accueilCards().filter((c) => !c.asked).map(({ id, wide, tiny, first }) => ({ id, ...(wide && { wide }), ...(tiny && { tiny }), ...(first && { first }) }));
 
 /** A block's place and size: one of [`BLOCKS`], or one of the house's own
  *  cards (`custom:<id>`, in the side column). */

@@ -29,7 +29,7 @@ Sans diaporama, la colonne de droite prend toute la largeur.
       "scale": "auto",
       "header": { "date": true, "greeting": true, "clock": true },
       "alerts": true,
-      "cards": ["weather", { "card": "energy", "size": "wide" }, "outside", "custom:entrees"],
+      "cards": ["weather", { "card": "plan", "view": "top" }, "outside", "custom:entrees"],
       "announcements": true,
       "slideshow": {
         "enabled": true,
@@ -51,8 +51,10 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 | `scale` | `"auto"` : la page dessinée comme sur un écran de 1920 px de large, quelle que soit sa taille (une télé qui annonce 960 px : 0,5) ; ou un nombre de 0,3 à 2 pour agrandir ou réduire la colonne de droite | 1 |
 | `header.date`, `.greeting`, `.clock` | afficher ou non chaque élément de l'en-tête | tous affichés |
 | `alerts` | les pastilles d'alerte de l'Accueil (porte, fumée, piles…) | `true` |
-| `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |
+| `cards` | les cartes de l'Accueil, par leur nom (`weather`, `energy`, `outside`, `climate`, `warmth`, `charts`, `doorbell`, `custom:<id>`…) ou le plan de la maison (`plan`), dans cet ordre ; une carte que la maison n'a pas est ignorée | aucune |
 | `cards[].size` | `small` (une colonne), `wide` (toute la ligne), `tall` (deux lignes), `large` (les deux) | `wide` pour les grandes cartes de l'Accueil, sinon `small` |
+| `cards[].layer` (carte `plan`) | ce que montre le plan : `essentiel` (températures, pièces éclairées, ce qui est ouvert), `temperature`, `lumieres`, `ouvertures` ou `tout` | `essentiel` |
+| `cards[].view` (carte `plan`) | `3d` ou `top` (vu du dessus) | `3d` |
 | `announcements` | le dernier message de Moli à toute la maison, ou la dernière phrase dite à voix haute par une enceinte, en bas, pendant 10 minutes | `false` |
 | `slideshow.enabled` | diaporama à gauche | `false` |
 | `slideshow.title` | titre affiché sur les photos, vide pour aucun | vide |
@@ -65,6 +67,10 @@ Sans diaporama, la colonne de droite prend toute la largeur.
 Les cartes prennent la hauteur qui reste sous l'en-tête et les alertes, au-dessus des
 annonces : un affichage ne défile pas. Une caméra montre son image entière dans la
 hauteur que lui donnent les autres cartes de sa ligne.
+
+La carte `plan` montre le premier étage dessiné de la page Plan, en habillage « Épuré ».
+Elle ne pose un jeton que sur ce qui parle : une lampe allumée, une porte ouverte, une
+alerte. Un volet baissé se voit dans sa fenêtre. Un plan modifié arrive en dix minutes.
 
 Le nom d'un affichage : lettres, chiffres, `_` et `-`. `#/affichage` sans nom
 ouvre le premier par ordre alphabétique.

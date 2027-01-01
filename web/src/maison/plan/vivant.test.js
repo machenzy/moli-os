@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byRoom, climateOf, declutter, doorsOf, heat, openingLinks, sensorIcon, shows, STALE_MS } from './vivant.js';
+import { byRoom, climateOf, declutter, doorsOf, heat, openingLinks, sensorIcon, shows, speaks, STALE_MS } from './vivant.js';
 
 const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
 const floor = {
@@ -67,6 +67,17 @@ test('each layer shows its devices, and always what is not normal', () => {
   assert.equal(shows('essentiel', door), false);
   assert.equal(shows('temperature', { ...door, abnormal: true }), true);
   assert.equal(shows('tout', { kind: 'sensor' }), true);
+});
+
+test('on a display, only what is lit, open or wrong has a token', () => {
+  assert.equal(speaks('essentiel', { kind: 'light', lit: true }), true);
+  assert.equal(speaks('essentiel', { kind: 'light', lit: false }), false);
+  assert.equal(speaks('essentiel', { kind: 'light', lit: true, online: false }), false);
+  assert.equal(speaks('essentiel', { kind: 'plug', lit: true, power: 0 }), false);
+  assert.equal(speaks('essentiel', { kind: 'plug', lit: true, power: 40 }), true);
+  assert.equal(speaks('temperature', { kind: 'sensor', open: true }), true);
+  assert.equal(speaks('essentiel', { kind: 'cover' }), false);
+  assert.equal(speaks('ouvertures', { kind: 'cover' }), true);
 });
 
 test('a sensor is drawn by what it reads', () => {

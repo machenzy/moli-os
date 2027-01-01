@@ -13,6 +13,7 @@
   import VacuumCard from '../ui/VacuumCard.svelte';
   import WarmthCard from '../ui/WarmthCard.svelte';
   import EnergyCard from '../ui/EnergyCard.svelte';
+  import PlanCard from '../ui/PlanCard.svelte';
   import CameraTile from '../ui/CameraTile.svelte';
   import LiveVideo from '../ui/LiveVideo.svelte';
   import HistoryChart from '../ui/HistoryChart.svelte';
@@ -34,8 +35,9 @@
   /** Shyrka : `only` montre l'en-tête de l'Accueil (date, bonjour, heure, pastilles)
    *  et seulement ces blocs, dans cet ordre : la page d'une personne (bloc
    *  `accueil` de home.json `people.<id>`). `name` : le prénom du bonjour.
+   *  `plan` : ce que montre la carte du plan (calque, vue).
    *  `sizes` : la place de chaque bloc sur un affichage (`#/affichage/<nom>`). */
-  let { only = null, name = null, sizes = null } = $props();
+  let { only = null, name = null, sizes = null, plan = null } = $props();
   const who = $derived(name ?? hub.session?.person?.name);
   const cfg = $derived(home.config ?? {});
   const out = $derived(cfg.outdoor ?? {});
@@ -498,6 +500,8 @@
     </section>
   {:else if id === 'energy'}
     <EnergyCard />
+  {:else if id === 'plan'}
+    <PlanCard layer={plan?.layer} view={plan?.view} />
   {:else if id === 'routines'}
     <Routines />
   {:else if id === 'charts'}

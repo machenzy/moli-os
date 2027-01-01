@@ -5,20 +5,25 @@
   import { t } from '../../lib/i18n.svelte.js';
   import { OUTSIDE } from '../lib/outside.js';
   import { bbox, inside, labelAt, area } from './geometry.js';
-  import { LAYERS, SCALE, byRoom, doorsOf, climateOf, declutter, heat, isOutdoor, openingLinks, shownRooms, shows } from './vivant.js';
+  import { LAYERS, SCALE, byRoom, doorsOf, climateOf, declutter, heat, isOutdoor, openingLinks, shownRooms, shows, speaks } from './vivant.js';
   import { MODEL } from './skins.js';
 
   /**
    * The house as a model that says one thing at a time: temperatures, lights,
    * openings, the essential, or everything. One scene, seen from above or in
    * 3D; the rooms' names and the devices are HTML laid over it.
+   * `fixed` ({ layer, view }): on a display, the picture alone, which fills its
+   * box; neither the controls nor this screen's own last choice. Only what is
+   * lit, open or wrong has a token, and « Essentiel » says the temperatures too.
    */
-  let { floor, night = false, pinnable = () => true, token, ontap = () => {}, onfail = () => {} } = $props();
+  let { floor, night = false, pinnable = () => true, token, ontap = () => {}, onfail = () => {}, fixed = null } = $props();
 
   let host = $state(null);
   let scene = $state(null);
-  let view = $state(readPref('plan-vue', '3d') === 'top' ? 'top' : '3d');
-  const kept = readPref('plan-calque', LAYERS[0].id);
+  // svelte-ignore state_referenced_locally
+  let view = $state((fixed?.view ?? readPref('plan-vue', '3d')) === 'top' ? 'top' : '3d');
+  // svelte-ignore state_referenced_locally
+  const kept = fixed?.layer ?? readPref('plan-calque', LAYERS[0].id);
   let layer = $state(LAYERS.some((l) => l.id === kept) ? kept : LAYERS[0].id);
   let looked = $state(null);
 
@@ -61,7 +66,8 @@
   const pins = $derived(
     (floor.devices ?? [])
       .map((spot) => ({ spot, d: hub.devices[spot.id] }))
-      .filter(({ d }) => d && pinnable(d) && shows(layer, { kind: deviceKind(d), contact: contact(d), abnormal: abnormal(d) })),
+      .filter(({ d }) => d && pinnable(d) && shows(layer, { kind: deviceKind(d), contact: contact(d), abnormal: abnormal(d) }))
+      .filter(({ d }) => !fixed || speaks(layer, { kind: deviceKind(d), lit: isOn(d.id), open: doorOpen(d.id) === true, alarm: smoke(d.id), thirsty: isPlant(d) && plantNeeds(d).thirsty, online: d.online, power: value(d.id, 'power') })),
   );
 
   const links = $derived(
@@ -72,6 +78,9 @@
     }),
   );
 
+  // Drawn again only when it would look different: a clock's tick is not a
+  // reason (a screen left on all day).
+  let painted = '';
   $effect(() => {
     if (!scene) return;
     const tints = new Map(
@@ -86,9 +95,12 @@
       }),
     );
     const openings = links.map((l) => {
-      const position = l.cover && layer === 'ouvertures' ? coverPosition(l.cover) : null;
+      const position = l.cover && (fixed || layer === 'ouvertures') ? coverPosition(l.cover) : null;
       return { open: Boolean(l.contact && doorOpen(l.contact) === true), closed: position == null ? 0 : 1 - position / 100 };
     });
+    const key = JSON.stringify([palette, accent, [...tints], openings]);
+    if (key === painted) return;
+    painted = key;
     scene.paint({ palette: { ...palette, accent }, rooms: tints, openings });
   });
 
@@ -110,6 +122,10 @@
     return () => map.delete(id);
   };
 
+  /** On a display nobody comes closer to read a name left out: every place of
+   *  the room is tried, the nearest to its middle first. */
+  const STEPS = [-0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4];
+  const CLOSE = STEPS.flatMap((x) => STEPS.map((y) => [x, y])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
   /** Where a room's name may go: its middle, then lower, higher, aside. */
   const spots = $derived(
     new Map(
@@ -117,14 +133,15 @@
         const b = bbox(r.poly);
         const c = labelAt(r.poly);
         const near = [[0, 0], [0, 0.22], [0, -0.22], [0.2, 0], [-0.2, 0], [0.2, 0.22], [-0.2, 0.22], [0.2, -0.22], [-0.2, -0.22], [0, 0.36], [0, -0.36]];
-        return [r.id, near.map(([dx, dy]) => [c[0] + dx * b.w, c[1] + dy * b.h]).filter(([x, y]) => inside(r.poly, x, y))];
+        return [r.id, (fixed ? CLOSE : near).map(([dx, dy]) => [c[0] + dx * b.w, c[1] + dy * b.h]).filter(([x, y]) => inside(r.poly, x, y))];
       }),
     ),
   );
-  /** Which name wins a place: the room looked at, those that say something, the largest. */
+  /** Which name wins a place: the room looked at, those that say something, the largest
+   *  (on a display the smallest: the others have room to step aside). */
   const order = $derived(
     [...rooms].sort((a, b) => {
-      const weight = (r) => (r.id === looked ? 1e6 : 0) + (said.get(r.id)?.climate ? 1000 : 0) + (isOutdoor(r) ? -500 : 0) + area(r.poly);
+      const weight = (r) => (r.id === looked ? 1e6 : 0) + (said.get(r.id)?.climate ? 1000 : 0) + (isOutdoor(r) ? -500 : 0) + (fixed ? -area(r.poly) / 1e6 : area(r.poly));
       return weight(b) - weight(a);
     }),
   );
@@ -132,6 +149,7 @@
   function lay() {
     if (!scene) return;
     const taken = [];
+    const half = fixed ? 13 : 16; // a token's, as drawn below
     for (const { spot } of pins) {
       const el = tokens.get(spot.id);
       const p = scene.project(spot.x, spot.y, 60);
@@ -139,7 +157,7 @@
       el.style.visibility = p ? '' : 'hidden';
       if (!p) continue;
       el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
-      taken.push({ x: p[0] - 16, y: p[1] - 16, w: 32, h: 32 });
+      taken.push({ x: p[0] - half, y: p[1] - half, w: 2 * half, h: 2 * half });
     }
     // A name stays whole in the picture.
     const W = host.clientWidth;
@@ -206,6 +224,9 @@
     scene?.focus(id);
   }
 
+  /** The temperatures are said on their layer, and by a display's essentials. */
+  const measured = $derived(layer === 'temperature' || (Boolean(fixed) && layer === 'essentiel'));
+  const named = (r) => !fixed || layer !== 'essentiel' || Boolean(said.get(r.id)?.climate);
   const degrees = (c) => `${num(c.t, 1)} °C`;
   /** One line per room, for the bar. */
   function line(r) {
@@ -217,29 +238,29 @@
   const barRooms = $derived(rooms.filter((r) => !isOutdoor(r) || said.get(r.id).climate));
 </script>
 
-<div class="model">
-  <div class="layers" role="radiogroup" aria-label={t('maison.vivant.montrer')}>
+<div class="model" class:fixed={!!fixed}>
+  {#if !fixed}<div class="layers" role="radiogroup" aria-label={t('maison.vivant.montrer')}>
     {#each LAYERS as l (l.id)}
       <button role="radio" aria-checked={layer === l.id} class:active={layer === l.id} onclick={() => choose(l.id)}>
         <Icon name={l.icon} size={16} />{t(`maison.vivant.calque.${l.id}`)}
       </button>
     {/each}
-  </div>
+  </div>{/if}
 
   <div class="stage">
     <div class="host" bind:this={host}></div>
     {#if !scene}<p class="wait">{t('maison.plan3d.construction')}</p>{/if}
     <div class="over" class:ready={!!scene}>
-      {#each rooms as r (r.id)}
+      {#each rooms.filter(named) as r (r.id)}
         {@const s = said.get(r.id)}
-        <div class="label" class:outside={isOutdoor(r)} class:looked={looked === r.id} class:full={layer === 'temperature' && (!isOutdoor(r) || s.climate)} {@attach keepIn(labels, r.id)}>
+        <div class="label" class:outside={isOutdoor(r)} class:looked={looked === r.id} class:full={measured && (!isOutdoor(r) || s.climate)} {@attach keepIn(labels, r.id)}>
           <span class="who">{r.name}{#if s.locked}<Icon name="lock" size={12} />{/if}</span>
-          {#if layer === 'temperature'}
+          {#if measured}
             {#if s.climate}
               <b>{degrees(s.climate)}</b>
               {#if s.climate.stale}
                 <small>{s.climate.ts ? relative(s.climate.ts, home.now) : t('maison.vivant.ancienne')}</small>
-              {:else if s.climate.h != null}
+              {:else if s.climate.h != null && !fixed}
                 <small><Icon name="humidity" size={12} />{num(s.climate.h)} %</small>
               {/if}
             {/if}
@@ -252,7 +273,7 @@
     </div>
   </div>
 
-  <div class="foot">
+  {#if !fixed}<div class="foot">
     <div class="legend">
       {#if layer === 'temperature'}
         <div class="scale">
@@ -284,7 +305,7 @@
         <small>{line(r)}</small>
       </button>
     {/each}
-  </div>
+  </div>{/if}
 </div>
 
 <style>
@@ -298,6 +319,25 @@
     position: relative;
     height: clamp(320px, calc(100dvh - 446px), 760px);
     overflow: hidden;
+  }
+
+  .fixed {
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .fixed .stage {
+    height: 100%;
+  }
+
+  .fixed .label.full:not(.outside),
+  .fixed .label.full {
+    gap: 0;
+    padding: 3px 8px;
+  }
+
+  .fixed .label.outside:not(.full) {
+    display: none;
   }
 
   .host,
@@ -411,6 +451,15 @@
   .body :global(.token) {
     width: 32px;
     height: 32px;
+  }
+
+  .fixed .body {
+    transform: translate(-50%, -13px);
+  }
+
+  .fixed .body :global(.token) {
+    width: 26px;
+    height: 26px;
   }
 
   /* A device says its name when one goes to it. */

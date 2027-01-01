@@ -12,7 +12,7 @@
 //       "scale": "auto",                      // auto (as on a 1920 px screen) or 0.3 to 2
 //       "header": { "date": true, "greeting": true, "clock": true },
 //       "alerts": true,
-//       "cards": ["weather", { "card": "energy", "size": "wide" }, "custom:entrees"],
+//       "cards": ["weather", { "card": "plan", "layer": "temperature", "view": "top" }, "custom:entrees"],
 //       "announcements": true,
 //       "slideshow": { "enabled": true, "title": "", "mode": "single", "seconds": 30,
 //                      "shuffle": true, "size": "large", "source": "http://192.168.1.20:8797" }
@@ -20,8 +20,13 @@
 //   }
 // }
 
+import { LAYERS } from '../plan/vivant.js';
+
 /** A card's room on the display: one column, the whole row, two rows, or both. */
 export const CARD_SIZES = ['small', 'wide', 'tall', 'large'];
+/** The plan's card: what it shows and from where (the Plan page's words). */
+export const PLAN_LAYERS = LAYERS.map((l) => l.id);
+export const PLAN_VIEWS = ['3d', 'top'];
 export const THEMES = ['auto', 'day', 'night'];
 export const SLIDE_MODES = ['single', 'mosaic'];
 /** The slideshow's share of the width. */
@@ -54,7 +59,8 @@ function card(entry, wide) {
   const id = typeof entry === 'string' ? entry : own(entry, 'card');
   if (typeof id !== 'string' || !/^[a-z][a-z0-9:_-]{0,60}$/.test(id)) return null;
   const size = oneOf(own(entry, 'size'), CARD_SIZES, wide(id) ? 'wide' : 'small');
-  return { id, size };
+  if (id !== 'plan') return { id, size };
+  return { id, size, layer: oneOf(own(entry, 'layer'), PLAN_LAYERS, PLAN_LAYERS[0]), view: oneOf(own(entry, 'view'), PLAN_VIEWS, PLAN_VIEWS[0]) };
 }
 
 function slideshow(s) {

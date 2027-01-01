@@ -16,6 +16,7 @@
   const wide = (id) => !!accueilCard(id)?.wide;
   const shown = $derived(name && !displayName(name) ? null : displayOf(home.config, name, wide));
   const sizes = $derived(shown ? Object.fromEntries(shown.cards.map((c) => [c.id, c.size])) : null);
+  const plan = $derived(shown?.cards.find((c) => c.id === 'plan'));
   const slides = $derived(shown?.slideshow);
   const source = $derived(slides?.source || readPref('maison-photos', ''));
 
@@ -63,7 +64,7 @@
       {/if}
       <div class="right" style:zoom={zoom === 1 ? null : zoom}>
         <div class="house">
-          <Accueil only={shown.cards.map((c) => c.id)} {sizes} />
+          <Accueil only={shown.cards.map((c) => c.id)} {sizes} {plan} />
         </div>
         {#if shown.announcements}
           <section class="announce" aria-live="polite">
@@ -221,6 +222,11 @@
   }
   .house :global(.grid.only .custom .frame img) {
     object-fit: contain;
+  }
+
+  /* The plan too: whatever room its row gives it. */
+  .house :global(.grid.only .plan-card) {
+    min-height: 300px;
   }
 
   .announce {
