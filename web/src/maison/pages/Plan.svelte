@@ -1,12 +1,12 @@
 <script>
   import { onMount } from 'svelte';
   import Icon from '../ui/Icon.svelte';
-  import { hub, home, value, nameOf, deviceKind, isOn, toggle, num, note, roomOf, savePref, doorOpen, leak, motion, isGroup, isFixture, unpowered, plantNeeds, helperIcon } from '../lib/home.svelte.js';
+  import { hub, home, value, nameOf, deviceKind, toggle, num, note, roomOf, savePref, isGroup, isFixture, unpowered, plantNeeds } from '../lib/home.svelte.js';
   import { asHuman, CANCELLED } from '../lib/auto.svelte.js';
   import Drawing from '../plan/Drawing.svelte';
   import House3D from '../plan/House3D.svelte';
   import Model from '../plan/Model.svelte';
-  import { sensorIcon } from '../plan/vivant.js';
+  import { inFixtures, iconOf, alarming, opening, lit } from '../plan/token.js';
   import { SKIN, SKINS, SKIN_IDS, ITEMS } from '../plan/skins.js';
   import { spread } from '../plan/geometry.js';
   import FilterChips from '../ui/FilterChips.svelte';
@@ -50,7 +50,7 @@
   let filter = $state(loadFilter('plan-filter'));
   // A Hue room is not a lamp, a fixture's bulbs and relay are the fixture:
   // none of them gets its own pin (D12).
-  const inFixture = $derived(new Set(Object.values(hub.devices).filter(isFixture).flatMap((d) => d.members ?? [])));
+  const inFixture = $derived(inFixtures(hub.devices));
   const pinnable = (d) => !isGroup(d) && !inFixture.has(d.id);
   const keep = (d) => pinnable(d) && (editing || keeps(filter, d));
   /** 2D or 3D, this viewer's choice. */
@@ -148,22 +148,6 @@
 
   // ---- what a token shows -------------------------------------------------------
 
-  const ICON = { light: 'light', group: 'light-group', plug: 'power', climate: 'air-conditioner', camera: 'cctv', speaker: 'speaker', tv: 'tv', cover: 'shutter', plant: 'sprout' };
-  const has = (d, key) => d.points.some((p) => p.key === key);
-
-  function iconOf(d) {
-    const kind = deviceKind(d);
-    if (kind === 'helper') return helperIcon(d);
-    if (ICON[kind]) return ICON[kind];
-    const known = sensorIcon(d, kind);
-    if (has(d, 'smoke')) return 'fire';
-    if (has(d, 'water_leak') || has(d, 'watersensor_state')) return 'water';
-    if (has(d, 'contact') || has(d, 'doorcontact_state')) return 'door';
-    if (has(d, 'occupancy') || has(d, 'motion') || has(d, 'pir')) return 'motion';
-    if (has(d, 'temperature') || has(d, 'temp_current') || has(d, 'va_temperature')) return 'thermometer';
-    return known ?? 'info';
-  }
-
   /** A short reading next to the token (sensors). */
   function reading(d) {
     if (deviceKind(d) === 'plant') {
@@ -175,19 +159,6 @@
     const p = value(d.id, 'power') ?? value(d.id, 'cur_power');
     if (typeof p === 'number' && p >= 1) return `${num(p)} W`;
     return null;
-  }
-
-  function alarming(d) {
-    return value(d.id, 'smoke') === true || leak(d.id);
-  }
-
-  function opening(d) {
-    return doorOpen(d.id) === true || motion(d.id);
-  }
-
-  function lit(d) {
-    const kind = deviceKind(d);
-    return ['light', 'group', 'plug', 'tv', 'speaker'].includes(kind) && isOn(d.id);
   }
 
   // ---- view ------------------------------------------------------------------------

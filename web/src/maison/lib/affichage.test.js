@@ -37,6 +37,13 @@ test('a display by its name, made safe', () => {
   assert.deepEqual(d.slideshow, { enabled: true, title: 'Tableaux', mode: 'single', seconds: 5, shuffle: true, size: 'medium', source: 'http://192.168.1.20:8797' });
 });
 
+test('the plan: its layer and its point of view, the essentials in 3D otherwise', () => {
+  const cards = (...c) => displayOf({ displays: { a: { cards: c } } }, 'a').cards;
+  assert.deepEqual(cards('plan'), [{ id: 'plan', size: 'small', layer: 'essentiel', view: '3d' }]);
+  assert.deepEqual(cards({ card: 'plan', size: 'tall', layer: 'temperature', view: 'top' }), [{ id: 'plan', size: 'tall', layer: 'temperature', view: 'top' }]);
+  assert.deepEqual(cards({ card: 'plan', layer: 'x', view: 2 }), [{ id: 'plan', size: 'small', layer: 'essentiel', view: '3d' }]);
+});
+
 test('defaults: everything in the header, alerts on, no slideshow, no announcements', () => {
   const d = displayOf(config, 'salon');
   assert.equal(d.theme, 'auto');

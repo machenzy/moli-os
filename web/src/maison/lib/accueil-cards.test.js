@@ -57,6 +57,13 @@ test('the blocks keep their place and size', () => {
   assert.deepEqual(houseBlocks(['energy', 'lights', 'custom:x', 'outdoor'], ['x']), ['energy', 'lights', 'custom:x', 'outside']); // Shyrka: exactly the list
 });
 
+test('the plan is only where it is asked for: never on the Accueil by itself', () => {
+  assert.equal(accueilCard('plan').asked, true);
+  assert.equal(cardShown('plan', { pageOn: (name) => name === 'plan' }), true);
+  assert.ok(!BLOCKS.some((b) => b.id === 'plan'));
+  assert.ok(!houseBlocks(null).includes('plan'));
+});
+
 test('a card is shown when the house has what it reads', () => {
   const none = { cfg: { favorites: {} }, out: {}, mood: null, robots: [], bell: null, pageOn: () => false };
   const shown = accueilCards().filter((c) => cardShown(c.id, none)).map((c) => c.id);

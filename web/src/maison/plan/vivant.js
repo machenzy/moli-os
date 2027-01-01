@@ -148,6 +148,17 @@ export function shows(layer, f) {
   return false;
 }
 
+/** Whether a device says something on a display, where nobody can touch it: a
+ *  lamp that is lit, a door left open, an alarm; one at rest is only a button.
+ *  A shutter is drawn in its window, and has its token on its own layer.
+ *  `f`: { kind, lit, open, alarm, thirsty, online, power }. */
+export function speaks(layer, f) {
+  if (f.alarm || f.open || f.thirsty) return true;
+  if (f.online === false) return false;
+  if (layer === 'ouvertures' || layer === 'tout') return true;
+  return Boolean(f.lit) && !(f.kind === 'plug' && typeof f.power === 'number' && f.power < 1);
+}
+
 /** An icon for what `deviceKind` leaves as a sensor, from what it reads
  *  rather than from its name; null when nothing says more. */
 export function sensorIcon(d, kind) {

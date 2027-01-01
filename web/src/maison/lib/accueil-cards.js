@@ -15,9 +15,11 @@
 //   first      comes at the very top of a screen that never placed it
 //   shown(c)   whether this house has something to show; `c` is what the
 //              Accueil reads (see `cardShown`); absent = always
+//   asked      never on the Accueil by itself nor in its editor: only where it
+//              is asked for by its id (a display, a person's page)
 //   component  draws the card; absent = drawn by the Accueil itself
 
-/** @typedef {{ id: string, home?: string, wide?: boolean, tiny?: boolean, first?: boolean, shown?: (c: object) => boolean, component?: unknown }} AccueilCard */
+/** @typedef {{ id: string, home?: string, wide?: boolean, tiny?: boolean, first?: boolean, asked?: boolean, shown?: (c: object) => boolean, component?: unknown }} AccueilCard */
 
 /** @type {AccueilCard[]} */
 const cards = [];
@@ -47,6 +49,8 @@ registerCard({ id: 'robot', home: 'robot', shown: (c) => c.robots.length > 0 });
 registerCard({ id: 'doorbell', home: 'doorbell', shown: (c) => !!c.bell });
 registerCard({ id: 'remote', home: 'remote', tiny: true, shown: page('salon') });
 registerCard({ id: 'outside', home: 'outdoor', tiny: true, shown: page('dehors') });
+// Shyrka: the house's plan, for a display.
+registerCard({ id: 'plan', asked: true, shown: page('plan') });
 
 /** Every card, in the house's order. */
 export const accueilCards = () => cards;
