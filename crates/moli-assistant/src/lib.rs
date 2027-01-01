@@ -38,6 +38,7 @@ mod providers;
 mod recap;
 mod receipt;
 mod recordings;
+mod robots;
 mod satellite;
 mod settings;
 mod tier;
@@ -1349,6 +1350,7 @@ impl Assistant {
             heard_agent: self.relays_agent(&turn.messages),
             asked,
             named: heard::named(&turn.messages),
+            cleaning: robots::Cleaning::asked(&heard::last_said(&turn.messages)),
             spoken: turn.spoken,
             meanwhile: turn.meanwhile.clone(),
             ..Run::default()
@@ -1442,6 +1444,13 @@ impl Assistant {
             "content": message["content"],
             "tool_calls": calls,
         }));
+        // Known before the first one leaves, whatever their order.
+        let sent = calls
+            .iter()
+            .filter(|c| c["function"]["name"] == "set")
+            .filter_map(|c| serde_json::from_str(c["function"]["arguments"].as_str()?).ok())
+            .filter_map(|args: Json| self.machine_sent(&args));
+        run.sent.extend(sent);
         for call in calls {
             let name = call["function"]["name"].as_str().unwrap_or_default();
             if run.tools.len() < 16 {
@@ -1474,7 +1483,8 @@ impl Assistant {
             if name == "set" {
                 // A successful first action must not end a compound request.
                 // Older providers omit this field; preserve their fast path.
-                carried_out &= result["status"] == "done" && args["complete"] != false;
+                carried_out &= (result["status"] == "done" || result["status"] == "left_out")
+                    && args["complete"] != false;
             }
             if (name == "set" || name == "end_conversation")
                 && let Some(say) = args["say"].as_str().map(str::trim)
@@ -1788,6 +1798,11 @@ impl Assistant {
             "find" => json!({"answer": self.find(args, layout)}),
             "problems" => json!({"answer": self.problems(layout)}),
             "set" => {
+                if let Some(told) = self.robot_order(args, run).await {
+                    return told;
+                }
+                let moded = self.mode_said(args, run);
+                let args = moded.as_ref().unwrap_or(args);
                 let mut told = self.set(args, run).await;
                 if told["status"] == "failed" {
                     self.what_instead(&mut told, args, layout, run);
@@ -2385,6 +2400,10 @@ struct Run {
     /// named when an order went to another (`Assistant::misaimed`).
     named: std::collections::BTreeSet<String>,
     astray: Vec<(DeviceId, String)>,
+    /// The cleaning those words ask for, and the machines an order was
+    /// written for (`Assistant::robot_order`).
+    cleaning: Option<robots::Cleaning>,
+    sent: Vec<DeviceId>,
     /// Orders to points that do not exist, with the step they came in: the
     /// same order given again to the right point takes them off the answer.
     missed: Vec<Missed>,

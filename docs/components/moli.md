@@ -373,6 +373,13 @@ n'existe pas, et a répondu que c'était « déjà actif ». Depuis :
 - **Les mesures avant les réglages** : un appareil montre 8 points au modèle. S'il en a plus, viennent
   d'abord ses commandes courantes et ses mesures, puis ses réglages (`house::rank`) : un thermomètre aux
   dix réglages d'écran cachait sa température.
+- **Nettoyer, aspirer, laver** (`robots.rs`) : trois demandes, selon les mots de la personne
+  (`assistant.robot.*`). Pour un robot qui a un point `clean_mode`, Moli règle lui-même
+  `vacuum_then_mop`, `vacuum` ou `mop` avant le départ ; sans ces mots, le mode du robot reste. Un robot
+  qui ne sait qu'aspirer n'est pas envoyé laver quand un autre sait le faire. À côté d'un départ, « pas
+  de pause » ou « pas de retour à la base » est écarté : le second arrête un robot.
+  Un ordre à un robot attend une personne, sauf s'il est écrit dans `[[guard.agents_may]]`
+  (`values = ["true"]` pour `dock`).
 - **Un ordre raté est dit raté** : si la réponse du modèle ne l'admet pas, Moli la remplace.
 - **Un autre alphabet, ou les noms relus tels quels**, comptent comme rien d'entendu : le tableau de bord
   invite à répéter (`unclear` dans la réponse de `/api/assistant/listen`), sans interroger le modèle.

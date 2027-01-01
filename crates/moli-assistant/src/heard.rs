@@ -54,7 +54,7 @@ fn padded(text: &str) -> String {
     format!(" {} ", words.join(" "))
 }
 
-fn has(said: &str, key: &str) -> bool {
+pub(crate) fn has(said: &str, key: &str) -> bool {
     word_list(key).iter().any(|w| said.contains(&padded(w)))
 }
 
@@ -128,12 +128,11 @@ fn telling(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The words an order's device is checked against: the last ones said, or
-/// Moli's question when they only say yes to it. None when they speak of
-/// several devices at once (« all the shutters but the south one »).
-pub(crate) fn named(messages: &[Message]) -> BTreeSet<String> {
+/// The last words said, as `has` reads them, with Moli's question when they
+/// only say yes to it.
+pub(crate) fn last_said(messages: &[Message]) -> String {
     let Some(at) = messages.iter().rposition(|m| m.role == Role::User) else {
-        return BTreeSet::new();
+        return String::new();
     };
     let mut text = messages[at].content.clone();
     let said = padded(&text);
@@ -145,10 +144,18 @@ pub(crate) fn named(messages: &[Message]) -> BTreeSet<String> {
     {
         text = format!("{} {text}", question.content);
     }
-    if has(&padded(&text), "assistant.asks.several") {
+    padded(&text)
+}
+
+/// The words an order's device is checked against (`last_said`). None when
+/// they speak of several devices at once (« all the shutters but the south
+/// one »).
+pub(crate) fn named(messages: &[Message]) -> BTreeSet<String> {
+    let said = last_said(messages);
+    if has(&said, "assistant.asks.several") {
         return BTreeSet::new();
     }
-    telling(&text)
+    telling(&said)
 }
 
 /// Whether `tool` is held back: the turn was heard, and the words do not ask
@@ -631,6 +638,9 @@ mod tests {
             "Allume le salon.",
             "Rouvre le volet salon sud.",
             "Referme la porte",
+            "Dis au robot de rentrer à sa base.",
+            "Lave la maison",
+            "Robot, vide ton bac",
             "Tu peux éteindre la cuisine ?",
             "Est-ce que tu peux fermer les volets ?",
             "Éteint la lumière.",
@@ -649,6 +659,8 @@ mod tests {
             "Quelle température il fait dans la cuisine ?",
             "La lumière du salon est allumée ?",
             "Le portail est fermé ?",
+            "Le lave-linge est fini ?",
+            "Le bac est vide ?",
             "Oui, bon bah sinon on va continuer, quoi.",
             "Pourquoi la lampe s'allume toute seule ?",
         ] {
