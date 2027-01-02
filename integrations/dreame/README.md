@@ -17,7 +17,7 @@
 - `fixtures/` : reconstituées d'après une lecture réelle et les projets cités dans `integration.toml`.
 - **Vérifié** sur un L10s Ultra Gen 2 (`r2469a`, 4.3.9_1642, région `eu`, décembre 2026) : connexion,
   renouvellement, liste, état, consommables, faire sonner, vider le bac, les trois modes, démarrer, pause,
-  reprendre, retour à la base. un robot soulevé et un plateau de lavage
+  reprendre, retour à la base, un robot soulevé et un plateau de lavage
   à nettoyer signalés, des sessions complètes. **Pas encore vérifié** : d'autres modèles.
 - **Aspirer puis laver** : la surface et la durée repartent de zéro au lavage, et `clean` passe à faux environ
   une minute entre les deux, le temps que le robot passe à sa station.
